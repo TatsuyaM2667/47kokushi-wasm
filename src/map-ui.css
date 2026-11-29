@@ -46,12 +46,33 @@
 .app[data-mode="europe"] #map { display: none; }
 .app[data-mode="europe"] .map-modes [data-action="tile"],
 .app[data-mode="europe"] .map-modes [data-action="units3d"] { display: none; }
-#map[data-layer="std"] .leaflet-tile-pane { filter: brightness(0.5) saturate(0.35); }
-#map[data-layer="terrain"] .leaflet-tile-pane { filter: brightness(0.62) saturate(0.55); }
-#map[data-layer="photo"] .leaflet-tile-pane { filter: brightness(0.55) saturate(0.7); }
-#map[data-moving="1"] .leaflet-tile-pane { filter: brightness(0.72) saturate(0.35); }
-#map .leaflet-overlay-pane canvas { transition: none; }
-.units3d-layer { z-index: var(--z-units); }
+#map { overflow: hidden; background: #0a1218; cursor: crosshair; }
+.war3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.war3d-counters { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-units); }
+.unit-counter {
+  position: absolute; left: 0; top: 0;
+  display: flex; align-items: stretch; gap: 0;
+  font: 700 10px/1 var(--font-mono); color: #f6ecd2;
+  background: rgba(8, 10, 9, 0.82);
+  border: 1px solid rgba(240, 225, 190, 0.35);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  white-space: nowrap; will-change: transform;
+}
+.unit-counter i { width: 6px; background: var(--c); }
+.unit-counter b { padding: 2px 4px; }
+.unit-counter.mine { border-color: var(--color-accent-bright, #f3d68d); }
+.unit-counter.mine b { color: var(--color-accent-bright, #f3d68d); }
+.war3d-tip {
+  position: absolute; left: 0; top: 0; z-index: var(--z-map-ui);
+  display: grid; gap: 2px; padding: 6px 9px; pointer-events: none;
+  background: rgba(10, 13, 12, 0.92); border: 1px solid rgba(240, 225, 190, 0.3);
+  border-left: 3px solid var(--color-accent, #c9a45c);
+  font: 12px/1.3 var(--font-ui); color: #eadfc4;
+}
+.war3d-tip b { font-size: 14px; color: #fff3d8; }
+.war3d-tip span, .war3d-tip small { color: #a9a189; }
+.war3d-tip em { font-style: normal; border-left: 8px solid var(--c); padding-left: 5px; }
+.war3d-tip.hidden { display: none; }
 
 .map-legend {
   position: absolute;

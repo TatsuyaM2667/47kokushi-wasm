@@ -5,12 +5,12 @@ import "./console.css";
 import "./map-ui.css";
 import "./cinema.css";
 import { GameEngine } from "./engine";
-import { JapanMap, colorOf } from "./map";
+import { colorOf } from "./map";
+import { War3D } from "./war3d";
 import type { TileMode } from "./map";
 import { EuropeGame } from "./europe";
 import type { EuropeSave, EuropeSnapshot } from "./europe";
 import { EuropeMap } from "./europe-map";
-import type { Units3D } from "./units3d";
 import { animate, stagger } from "animejs";
 import type { Odds, Snapshot, TownView } from "./types";
 import { PREF_NAMES, SPECIALS, STARS } from "../engine/data";
@@ -114,10 +114,9 @@ const LEFT_TABS = [
 type GameMode = "japan" | "europe";
 
 let engine: GameEngine;
-let japanMap: JapanMap;
+let japanMap: War3D;
 let europeGame: EuropeGame;
 let europeMap: EuropeMap | undefined;
-let units3d: Units3D | undefined;
 let intro: { dispose(): void } | undefined;
 let introLoading: Promise<void> | undefined;
 let snap: Snapshot;
@@ -304,10 +303,9 @@ function renderHud(): void {
 
 function renderMap(): void {
   japanMap.update(snap, selectedTown);
-  units3d?.update(snap, selectedTown);
   const selected = townById(selectedTown);
   const flagOwner = selected?.o ?? snap.player;
-  units3d?.setFlagLabel(
+  japanMap.setFlagLabel(
     prefProfiles[flagOwner - 1]?.flag ?? "",
     colorOf(flagOwner),
   );
@@ -1058,12 +1056,6 @@ function disposeIntro(): void {
   introLoading = undefined;
 }
 
-async function ensureUnits3D(): Promise<void> {
-  if (units3d) return;
-  const { Units3D: Units3DClass } = await import("./units3d");
-  units3d = await Units3DClass.create(japanMap.getMap(), $("#map"));
-}
-
 async function startGame(
   seed: number,
   pref: number,
@@ -1075,13 +1067,12 @@ async function startGame(
     return;
   }
   setAppMode();
-  await ensureUnits3D();
   apply(engine.boot(seed, pref, difficulty, length));
   selectedPref = pref;
   selectedTown = snap.prefs[pref - 1].cap;
   lastResult = 0;
+  renderAll();
   japanMap.resize();
-  units3d?.resize();
   japanMap.resetView();
   japanMap.focusTown(selectedTown);
   japanMap.invalidate();
@@ -1114,8 +1105,7 @@ function setMobilePanel(panel: string): void {
   requestAnimationFrame(() => {
     japanMap?.resize();
     europeMap?.resize();
-    units3d?.resize();
-  });
+    });
 }
 
 async function handleAction(action: string, el: Element): Promise<void> {
@@ -1226,13 +1216,11 @@ async function handleAction(action: string, el: Element): Promise<void> {
       setMobilePanel("map");
       lastResult = 0;
       setAppMode();
-      await ensureUnits3D();
-      apply(engine.replay(saved));
+          apply(engine.replay(saved));
       selectedPref = snap.player;
       selectedTown = snap.prefs[snap.player - 1].cap;
       japanMap.resize();
-      units3d?.resize();
-      japanMap.resetView();
+          japanMap.resetView();
       japanMap.focusTown(selectedTown);
       japanMap.invalidate();
       renderAll();
@@ -1275,7 +1263,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       const button = el as HTMLElement;
       const next = !button.classList.contains("selected");
       button.classList.toggle("selected", next);
-      units3d?.setVisible(next);
+      japanMap.setUnitsVisible(next);
       break;
     }
     case "leftTab":
@@ -1302,6 +1290,11 @@ async function handleAction(action: string, el: Element): Promise<void> {
       const gained = snap.self.towns - previousTowns;
       if (snap.report && snap.result === 0) {
         const cutin = gained > 0 || /落とし|制圧|天下/.test(snap.report);
+        // 砲撃・占領の3D演出を見せてから戦果報告を出す
+        const report = snap;
+        const wait = Math.min(japanMap.pendingFxMs(), 4500);
+        if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
+        if (snap !== report) break;
         showModal(
           `${snap.year}年${snap.month}月の戦果${gained > 0 ? ` ＋${gained}町` : ""}`,
           `<span class="cutin-mark">戦果報告 / AFTER ACTION REPORT</span>
@@ -1423,11 +1416,12 @@ async function handleAction(action: string, el: Element): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  japanMap = new JapanMap("map", {
+  japanMap = new War3D("map", {
     onTown: (id) => {
       selectedTown = id;
       const town = snap?.towns[id];
       if (town) selectedPref = town.p;
+      renderAll();
     },
     onPref: (pref) => {
       selectedPref = pref;
