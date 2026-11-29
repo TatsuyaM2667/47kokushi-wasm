@@ -75,6 +75,8 @@
   --motion-mid: 280ms;
   --motion-slow: 520ms;
   --motion-cinematic: 1200ms;
+  --intro-track-height: 240vh;
+  --intro-track-height-compact: 180vh;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
@@ -87,4 +89,12 @@
   --layout-side-left: 17.5rem;
   --layout-side-right: 19rem;
   --layout-gap: var(--space-2);
+
+  --viewport-height: 100vh;
+  --viewport-height-dynamic: 100dvh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --tap-min: 2.75rem;
 }

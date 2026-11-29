@@ -2,7 +2,11 @@
   background:
     radial-gradient(ellipse at 18% 12%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 55%),
     linear-gradient(135deg, var(--color-bg-deep), var(--color-surface) 55%, var(--color-bg));
-  padding: var(--space-6);
+  padding:
+    calc(var(--space-6) + var(--safe-top))
+    calc(var(--space-6) + var(--safe-right))
+    calc(var(--space-6) + var(--safe-bottom))
+    calc(var(--space-6) + var(--safe-left));
   place-items: stretch;
 }
 
@@ -159,6 +163,12 @@
   color: var(--color-danger-bright);
   outline: var(--line-width) solid var(--color-danger);
   outline-offset: calc(var(--line-width) * -1);
+}
+.mode-options button.selected {
+  background: var(--color-accent-dim);
+  border-color: var(--color-accent);
+  color: var(--color-accent-bright);
+  outline-color: var(--color-accent);
 }
 
 .start-actions {

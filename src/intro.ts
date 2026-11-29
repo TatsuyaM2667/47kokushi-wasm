@@ -134,6 +134,8 @@ export async function createIntro(): Promise<IntroHandle> {
     content: start.firstElementChild as HTMLElement,
     lerp: 0.085,
     smoothWheel: true,
+    syncTouch: false,
+    respectReducedMotion: true,
     autoRaf: false,
   });
   const tick = (value: number): void => lenis.raf(value * 1000);
@@ -142,17 +144,66 @@ export async function createIntro(): Promise<IntroHandle> {
   gsap.ticker.lagSmoothing(0);
   ScrollTrigger.defaults({ scroller: start });
 
+  const makeFallback = (): IntroHandle => {
+    start.classList.add("intro-fallback");
+    const setFallbackProgress = (value: number): void => {
+      start.style.setProperty("--intro-progress", `${Math.round(value * 100)}`);
+      steps.forEach((step, index) => {
+        step.classList.toggle("active", Math.abs(value - index / (steps.length - 1)) < 0.19);
+      });
+    };
+    const timeline = gsap.timeline({
+      scrollTrigger: {
+        id: "intro-cinematic",
+        trigger: track,
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 1,
+        onUpdate: (self) => setFallbackProgress(self.progress),
+      },
+    });
+    if (copies[0]) timeline.to(copies[0], { autoAlpha: 0, y: -48, duration: 0.26 }, 0.12);
+    if (copies[1]) {
+      timeline.fromTo(copies[1], { autoAlpha: 0, y: 56 }, { autoAlpha: 1, y: 0, duration: 0.3 }, 0.2);
+      timeline.to(copies[1], { autoAlpha: 0, y: -48, duration: 0.26 }, 0.52);
+    }
+    if (copies[2]) {
+      timeline.fromTo(copies[2], { autoAlpha: 0, y: 56 }, { autoAlpha: 1, y: 0, duration: 0.3 }, 0.6);
+    }
+    const onSkip = (): void => lenis.scrollTo(shell, { duration: 1.1 });
+    skip.addEventListener("click", onSkip);
+    return {
+      dispose(): void {
+        skip.removeEventListener("click", onSkip);
+        timeline.scrollTrigger?.kill();
+        timeline.kill();
+        gsap.ticker.remove(tick);
+        gsap.ticker.lagSmoothing(500, 33);
+        lenis.destroy();
+      },
+    };
+  };
+
   const software = isSoftwareRenderer();
-  const renderScale = software ? 0.46 : 1;
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: !software, alpha: false });
-  renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 1.5));
-  renderer.setSize(
-    Math.round(pin.clientWidth * renderScale),
-    Math.round(pin.clientHeight * renderScale),
-    false,
-  );
-  renderer.setClearColor(token("--color-intro-deep"), 1);
-  await renderer.init();
+  const compact = window.matchMedia("(max-width: 640px), (pointer: coarse)").matches;
+  const reducedQuality = software || compact;
+  const renderScale = software ? 0.46 : compact ? 0.72 : 1;
+  let renderer: THREE.WebGPURenderer | undefined;
+  try {
+    renderer = new THREE.WebGPURenderer({ canvas, antialias: !reducedQuality, alpha: false });
+    renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(
+      Math.round(pin.clientWidth * renderScale),
+      Math.round(pin.clientHeight * renderScale),
+      false,
+    );
+    renderer.setClearColor(token("--color-intro-deep"), 1);
+    await renderer.init();
+  } catch {
+    renderer?.dispose();
+    return makeFallback();
+  }
+  if (!renderer) return makeFallback();
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(token("--color-intro-deep"));
@@ -201,7 +252,7 @@ export async function createIntro(): Promise<IntroHandle> {
       depth,
       steps: 1,
       curveSegments: 1,
-      bevelEnabled: !software,
+      bevelEnabled: !reducedQuality,
       bevelThickness: 0.045,
       bevelSize: 0.045,
       bevelSegments: software ? 1 : 2,
@@ -224,31 +275,41 @@ export async function createIntro(): Promise<IntroHandle> {
   grid.position.y = -0.62;
   scene.add(grid);
 
-  const particles = createParticles(software ? 120 : 1100);
+  const particles = createParticles(software ? 120 : compact ? 360 : 1100);
   scene.add(particles);
 
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const sceneColor = scenePass.getTextureNode("output");
-  pipeline.outputNode = software
+  pipeline.outputNode = reducedQuality
     ? sceneColor
     : sceneColor.add(bloom(sceneColor, 0.42, 0.28, 0.82));
 
-  const pixi = new Application();
-  await pixi.init({
-    canvas: fxCanvas,
-    backgroundAlpha: 0,
-    resizeTo: pin,
-    antialias: true,
-    preference: "webgl",
-  });
-  const overlay = new Graphics();
-  pixi.stage.addChild(overlay);
+  let pixi: Application | undefined;
+  try {
+    pixi = new Application();
+    await pixi.init({
+      canvas: fxCanvas,
+      backgroundAlpha: 0,
+      resizeTo: pin,
+      antialias: !reducedQuality,
+      preference: "webgl",
+    });
+  } catch {
+    pixi?.destroy(false, { children: true });
+    pixi = undefined;
+    fxCanvas.style.display = "none";
+  }
+  let overlay: Graphics | undefined;
+  if (pixi) {
+    overlay = new Graphics();
+    pixi.stage.addChild(overlay);
+  }
   const gridInk = tokenColor("--color-text");
   const sweepInk = tokenColor("--color-accent-bright");
   let overlayFrame = 0;
-  pixi.ticker.add(() => {
-    if (start.classList.contains("hidden")) return;
+  const drawOverlay = (): void => {
+    if (!pixi || !overlay || start.classList.contains("hidden")) return;
     overlayFrame++;
     if (overlayFrame % 2) return;
     const width = pixi.renderer.width;
@@ -267,7 +328,8 @@ export async function createIntro(): Promise<IntroHandle> {
       overlay.lineTo(x + 150, y);
       overlay.stroke({ width: 2, color: sweepInk, alpha: 0.28 });
     }
-  });
+  };
+  if (pixi) pixi.ticker.add(drawOverlay);
 
   const cameraState = { progress: 0 };
   let progress = 0;
@@ -351,7 +413,10 @@ export async function createIntro(): Promise<IntroHandle> {
       gsap.ticker.remove(tick);
       gsap.ticker.lagSmoothing(500, 33);
       lenis.destroy();
-      pixi.destroy(false, { children: true });
+      if (pixi) {
+        pixi.ticker.remove(drawOverlay);
+        pixi.destroy(false, { children: true });
+      }
       geometries.forEach((geometry) => geometry.dispose());
       materials.forEach((material) => material.dispose());
       (particles.geometry as THREE.BufferGeometry).dispose();

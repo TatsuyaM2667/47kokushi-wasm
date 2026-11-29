@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta
             name="viewport"
-            content="width=device-width, initial-scale=1.0, maximum-scale=1.0"
+            content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
         <meta name="theme-color" content="#1e2724" />
         <link
@@ -53,14 +53,14 @@
                         <span class="brand-code">KOKUSHI // WASM</span>
                     </div>
                     <p class="eyebrow">CAMPAIGN BRIEFING — 2027</p>
-                    <h1>日本を、<em>ひとつに。</em></h1>
-                    <p class="lead">
+                    <h1 id="briefTitle">日本を、<em>ひとつに。</em></h1>
+                    <p id="briefLead" class="lead">
                         都道府県をひとつ選び、1,741の市町村を取り合って天下をまとめろ。
                     </p>
                     <dl class="brief-stats">
-                        <div><dt>領土</dt><dd>47</dd></div>
-                        <div><dt>市町村</dt><dd>1,741</dd></div>
-                        <div><dt>演算</dt><dd>WASM</dd></div>
+                        <div><dt>領土</dt><dd id="briefTerritory">47</dd></div>
+                        <div><dt id="briefUnitLabel">市町村</dt><dd id="briefUnits">1,741</dd></div>
+                        <div><dt>演算</dt><dd id="briefEngine">WASM</dd></div>
                     </dl>
                     <p class="footnote">
                         非公式作品。地図・人口は実データ（国土数値情報・国勢調査）を使用。
@@ -68,24 +68,29 @@
                 </section>
                 <section class="start-console">
                     <header class="console-head">
-                        <span>CAMPAIGN SETUP</span><span>STEP 01—03</span>
+                        <span>CAMPAIGN SETUP</span><span>STEP 01—04</span>
                     </header>
                     <div class="console-section">
-                        <h2><span class="section-index">01</span>県を選ぶ<small>★が多いほど難しい</small></h2>
+                        <h2><span class="section-index">01</span>戦域を選ぶ</h2>
+                        <div id="modeOptions" class="choice-row mode-options"></div>
+                    </div>
+                    <div class="console-section">
+                        <h2 id="prefSectionTitle"><span class="section-index">02</span>県を選ぶ<small>★が多いほど難しい</small></h2>
                         <div id="prefGrid" class="pref-grid"></div>
+                        <div id="europeGrid" class="pref-grid hidden"></div>
                     </div>
                     <div class="console-grid">
                         <div class="console-section">
-                            <h2><span class="section-index">02</span>期間</h2>
+                            <h2><span class="section-index">03</span>期間</h2>
                             <div id="lengthOptions" class="choice-row"></div>
                         </div>
                         <div class="console-section">
-                            <h2><span class="section-index">03</span>難易度</h2>
+                            <h2><span class="section-index">04</span>難易度</h2>
                             <div id="difficultyOptions" class="choice-row"></div>
                         </div>
                     </div>
                     <div class="start-actions">
-                        <button class="primary" data-action="start">天下統一を始める</button>
+                        <button id="startBtn" class="primary" data-action="start">天下統一を始める</button>
                         <button data-action="continue" id="continueBtn">つづきから</button>
                     </div>
                 </section>
@@ -104,7 +109,7 @@
                 <section class="map-area">
                     <div class="map-toolbar">
                         <div class="map-heading">
-                            <span>THEATER / JAPAN</span>
+                            <span id="mapTheater">THEATER / JAPAN</span>
                             <strong id="mapTitle">全国</strong>
                         </div>
                         <div class="map-modes" role="group" aria-label="地図レイヤー">
@@ -120,6 +125,7 @@
                         </div>
                     </div>
                     <div id="map" role="application" aria-label="日本の市町村地図"></div>
+                    <div id="europeMap" class="hidden" role="application" aria-label="欧州の国境地図"></div>
                     <div id="mapLegend" class="map-legend"></div>
                     <div id="mapReadout" class="map-readout"></div>
                     <div id="mapFooter" class="map-footer"></div>
@@ -130,6 +136,11 @@
             </main>
             <footer class="bottom-bar">
                 <div id="bottomInfo"></div>
+                <div class="mobile-panel-tabs" role="group" aria-label="パネル切り替え">
+                    <button class="small selected" data-action="mobilePanel" data-panel="map" aria-pressed="true">地図</button>
+                    <button class="small" data-action="mobilePanel" data-panel="left" aria-pressed="false">操作</button>
+                    <button class="small" data-action="mobilePanel" data-panel="right" aria-pressed="false">情報</button>
+                </div>
                 <button class="primary month-button" data-action="next">
                     月を進める ▶
                 </button>

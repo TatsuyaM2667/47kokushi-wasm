@@ -171,6 +171,10 @@ export class JapanMap {
       maxZoom: 13,
       zoomSnap: 0.5,
       worldCopyJump: false,
+      tapTolerance: 24,
+      tapHold: false,
+      touchZoom: true,
+      bounceAtZoomLimits: false,
     });
     this.map.setView([36.2, 138.2], 5);
     this.map.on("movestart", () => {
@@ -187,6 +191,7 @@ export class JapanMap {
       this.syncDetailVisibility();
       this.syncRouteVisibility();
     });
+    window.visualViewport?.addEventListener("resize", () => this.resize());
   }
 
   private makeTileLayer(mode: TileMode): L.TileLayer {

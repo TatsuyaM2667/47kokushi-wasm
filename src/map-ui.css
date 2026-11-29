@@ -31,6 +31,21 @@
 .map-toolbar button.selected { background: var(--color-accent-dim); border-color: var(--color-accent); color: var(--color-accent-bright); outline: var(--line-width) solid var(--color-accent); outline-offset: calc(var(--line-width) * -1); }
 
 #map { z-index: var(--z-map); }
+#europeMap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  position: relative;
+  z-index: var(--z-map);
+  touch-action: manipulation;
+  background: var(--color-map-base);
+  font-family: var(--font-ui);
+}
+.app[data-mode="japan"] #europeMap { display: none; }
+.app[data-mode="europe"] #map { display: none; }
+.app[data-mode="europe"] .map-modes [data-action="tile"],
+.app[data-mode="europe"] .map-modes [data-action="units3d"] { display: none; }
 #map[data-layer="std"] .leaflet-tile-pane { filter: brightness(0.5) saturate(0.35); }
 #map[data-layer="terrain"] .leaflet-tile-pane { filter: brightness(0.62) saturate(0.55); }
 #map[data-layer="photo"] .leaflet-tile-pane { filter: brightness(0.55) saturate(0.7); }

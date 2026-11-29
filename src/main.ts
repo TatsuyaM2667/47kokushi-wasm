@@ -7,6 +7,9 @@ import "./cinema.css";
 import { GameEngine } from "./engine";
 import { JapanMap, colorOf } from "./map";
 import type { TileMode } from "./map";
+import { EuropeGame } from "./europe";
+import type { EuropeSave, EuropeSnapshot } from "./europe";
+import { EuropeMap } from "./europe-map";
 import type { Units3D } from "./units3d";
 import { animate, stagger } from "animejs";
 import type { Odds, Snapshot, TownView } from "./types";
@@ -92,6 +95,11 @@ const LENGTH_NAMES: Record<number, string> = {
   3: "期限なし",
 };
 const PERSONALITY_NAMES = ["好戦的", "慎重", "商人気質", "義理堅い", "野心家"];
+const EUROPE_LEFT_TABS = [
+  { id: "stats", label: "国力" },
+  { id: "news", label: "報せ" },
+  { id: "menu", label: "記録" },
+];
 const LEFT_TABS = [
   { id: "news", label: "報せ" },
   { id: "report", label: "戦果" },
@@ -103,14 +111,23 @@ const LEFT_TABS = [
   { id: "menu", label: "メニュー" },
 ];
 
+type GameMode = "japan" | "europe";
+
 let engine: GameEngine;
 let japanMap: JapanMap;
+let europeGame: EuropeGame;
+let europeMap: EuropeMap | undefined;
 let units3d: Units3D | undefined;
 let intro: { dispose(): void } | undefined;
 let introLoading: Promise<void> | undefined;
 let snap: Snapshot;
+let europeSnap: EuropeSnapshot;
+let gameMode: GameMode = "japan";
 let selectedPref = 13;
 let selectedTown = 0;
+let selectedCountry = "276";
+let europeAttackFrom = -1;
+let europeLeftTab = "stats";
 let selectedLength = 1;
 let selectedDifficulty = 1;
 let leftTab = "news";
@@ -174,6 +191,44 @@ function renderStartOptions(): void {
     </button>`;
   }).join("");
 
+  $("#modeOptions").innerHTML = ([
+    { id: "japan", label: "日本 / 47県" },
+    { id: "europe", label: "欧州 / 40国" },
+  ] as const)
+    .map(
+      (mode) =>
+        `<button class="${mode.id === gameMode ? "selected" : ""}" data-action="selectMode" data-mode="${mode.id}">${mode.label}</button>`,
+    )
+    .join("");
+
+  $("#europeGrid").innerHTML = europeGame.countries
+    .map((country, index) => {
+      const stars = "★".repeat((index % 3) + 1);
+      return `<button class="pref-button${country.id === selectedCountry ? " selected" : ""}" data-action="selectCountry" data-country="${html(country.id)}">
+        <span>${html(country.nameJa)}</span><span class="stars">${stars}</span>
+      </button>`;
+    })
+    .join("");
+
+  $("#prefGrid").classList.toggle("hidden", gameMode === "europe");
+  $("#europeGrid").classList.toggle("hidden", gameMode !== "europe");
+  $("#prefSectionTitle").innerHTML =
+    gameMode === "europe"
+      ? '<span class="section-index">02</span>国を選ぶ<small>★が多いほど難しい</small>'
+      : '<span class="section-index">02</span>県を選ぶ<small>★が多いほど難しい</small>';
+  $("#briefTitle").innerHTML =
+    gameMode === "europe" ? "欧州を、<em>ひとつに。</em>" : "日本を、<em>ひとつに。</em>";
+  $("#briefLead").textContent =
+    gameMode === "europe"
+      ? "40の国境を越え、軍備と民心を操って大陸を制圧しろ。"
+      : "都道府県をひとつ選び、1,741の市町村を取り合って天下をまとめろ。";
+  $("#briefTerritory").textContent = gameMode === "europe" ? "40" : "47";
+  $("#briefUnitLabel").textContent = gameMode === "europe" ? "国境" : "市町村";
+  $("#briefUnits").textContent = gameMode === "europe" ? "40" : "1,741";
+  $("#briefEngine").textContent = gameMode === "europe" ? "TACTICAL" : "WASM";
+  $("#startBtn").textContent =
+    gameMode === "europe" ? "欧州制圧を始める" : "天下統一を始める";
+
   $("#lengthOptions").innerHTML = [1, 2, 3]
     .map(
       (value) =>
@@ -188,7 +243,10 @@ function renderStartOptions(): void {
     )
     .join("");
 
-  $("#continueBtn").toggleAttribute("disabled", !engine.hasSave());
+  $("#continueBtn").toggleAttribute(
+    "disabled",
+    !(gameMode === "europe" ? europeGame.hasSave() : engine.hasSave()),
+  );
   if (!startAnimated) {
     startAnimated = true;
     if (!reduceMotion) {
@@ -627,7 +685,269 @@ function renderRight(): void {
       ${list.length > 80 ? `<p class="hint">上位80町を表示。地図を拡大して残りを選ぶ。</p>` : ""}</div>`;
 }
 
+function europeNation(id: string) {
+  return europeSnap.nations.find((nation) => nation.id === id);
+}
+
+function europeOwnedCount(): number {
+  return europeSnap.nations.filter((nation) => nation.owner === europeSnap.player).length;
+}
+
+function prepareEuropeAttack(): void {
+  const target = europeNation(selectedCountry);
+  if (!target || target.owner === europeSnap.player) {
+    europeAttackFrom = -1;
+    return;
+  }
+  const candidates = europeSnap.nations
+    .map((nation, index) => ({ nation, index }))
+    .filter(
+      ({ nation }) =>
+        nation.owner === europeSnap.player && europeGame.adjacent(nation.id, target.id),
+    )
+    .sort((a, b) => b.nation.troops - a.nation.troops);
+  europeAttackFrom = candidates[0]?.index ?? -1;
+}
+
+function renderEuropeEstimate(): string {
+  const targetIndex = europeGame.indexOf(selectedCountry);
+  if (europeAttackFrom < 0 || targetIndex < 0)
+    return "<div class='estimate'>隣接する自領がない。</div>";
+  const range = document.querySelector<HTMLInputElement>("#europeTroopsRange");
+  const troops = Number(range?.value ?? 0);
+  const odds = europeGame.odds(europeAttackFrom, targetIndex, troops);
+  if (!odds.ok) return "<div class='estimate'>国境が接していない。</div>";
+  return `<div class="estimate">
+    <div class="row"><span>勝算</span><strong class="grow">${html(odds.label)} ${odds.odds}%</strong></div>
+    <div class="hint">送れる兵の上限 ${NUM(odds.max)}。攻撃は即時解決。</div>
+  </div>`;
+}
+
+function renderEuropeHud(): void {
+  const held = europeOwnedCount();
+  const stat = (label: string, value: string, cls = ""): string =>
+    `<div class="stat ${cls}"><span>${label}</span><b>${value}</b></div>`;
+  $("#hud").innerHTML = `
+    <div class="hud-identity">
+      <span class="hud-crest">EU</span>
+      <div><span class="hud-kicker">CONTINENTAL COMMAND</span><strong>欧州志</strong>
+      <small>${["イージー", "ノーマル", "ハード"][europeSnap.difficulty] ?? "ノーマル"}</small></div>
+    </div>
+    <div class="hud-date"><span>CAMPAIGN DATE</span><strong>${europeSnap.year}<i>/</i>${String(europeSnap.month).padStart(2, "0")}</strong></div>
+    <div class="hud-resources">
+      ${stat("予算", NUM(europeSnap.budget))}
+      ${stat("兵粮", NUM(europeSnap.food))}
+      ${stat("支配国", `${held}/${europeSnap.nations.length}`)}
+      ${stat("行動力", `${europeSnap.ap}/${europeSnap.apMax}`, "ap")}
+    </div>
+    <div class="hud-status">
+      ${stat("本拠", html(europeGame.nameOf(europeSnap.player)))}
+      <span class="hud-chip${europeSnap.result ? " hot" : ""}">${europeSnap.result ? "RESOLVED" : "ACTIVE"}</span>
+    </div>
+    <div class="hud-actions"><button data-action="euroLeftTab" data-tab="menu">記録</button></div>`;
+
+  const latest = europeSnap.news[0];
+  $("#ticker").innerHTML = `<span class="ticker-label">INTEL</span>
+    <span class="ticker-text">${latest ? html(latest.text) : "報せはまだない"}</span>
+    <span class="ticker-turn">T${String(europeSnap.turn).padStart(3, "0")}</span>`;
+  $("#bottomInfo").innerHTML = `<span class="bottom-label">ORDERS</span><strong>${html(europeSnap.msg)}</strong>`;
+  const nextButton = $<HTMLButtonElement>('[data-action="next"]');
+  nextButton.disabled = europeSnap.result !== 0;
+  nextButton.textContent = europeSnap.result === 0 ? "月を進める ▶" : "決着がついた";
+}
+
+function renderEuropeMap(): void {
+  const selected = europeNation(selectedCountry);
+  const meta = europeGame.countries.find((country) => country.id === selectedCountry);
+  $("#mapTheater").textContent = "THEATER / EUROPE";
+  $("#mapTitle").textContent = meta?.nameJa ?? "欧州";
+  $("#mapLegend").innerHTML = `<span class="legend-title">FRONTS</span>
+    <span class="legend-item"><i style="background:var(--color-map-player)"></i>自領</span>
+    <span class="legend-item"><i style="background:var(--color-accent)"></i>選択</span>
+    <span class="legend-item legend-border"><i></i>国境</span>`;
+  $("#mapReadout").textContent = meta
+    ? `${meta.label[1].toFixed(2)}°N  ${meta.label[0].toFixed(2)}°E`
+    : "50.00°N  10.00°E";
+  $("#mapFooter").textContent = selected
+    ? `選択中：${html(meta?.nameJa ?? selected.id)}／${html(europeGame.nameOf(selected.owner))}／${NUM(selected.troops)}兵`
+    : "国境を押して命令を選ぶ";
+  europeMap?.update(europeSnap, selectedCountry);
+}
+
+function renderEuropeLeft(): void {
+  $("#leftTabs").innerHTML = EUROPE_LEFT_TABS.map(
+    (tab) =>
+      `<button class="${tab.id === europeLeftTab ? "selected" : ""}" data-action="euroLeftTab" data-tab="${tab.id}">${tab.label}</button>`,
+  ).join("");
+  if (europeLeftTab === "stats") {
+    const rows = europeSnap.nations
+      .slice()
+      .sort((a, b) => b.troops - a.troops)
+      .slice(0, 18)
+      .map(
+        (nation) =>
+          `<button class="${nation.id === selectedCountry ? "selected" : ""}" data-action="euroSelect" data-country="${html(nation.id)}">
+            <span>${html(europeGame.nameOf(nation.id))}</span><span>${html(europeGame.nameOf(nation.owner))} ${NUM(nation.troops)}</span>
+          </button>`,
+      )
+      .join("");
+    $("#leftPanel").innerHTML = `<div class="panel-section"><h3>列強の戦力</h3><div class="town-list">${rows}</div></div>`;
+    return;
+  }
+  if (europeLeftTab === "news") {
+    const news = europeSnap.news
+      .slice(0, 16)
+      .map((item) => `<li>T${item.turn} ${html(item.text)}</li>`)
+      .join("");
+    $("#leftPanel").innerHTML = `<div class="panel-section"><h3>戦線報せ</h3><ul class="advice-list">${news}</ul></div>`;
+    return;
+  }
+  $("#leftPanel").innerHTML = `<div class="panel-section"><h3>記録</h3>
+    <div class="command-grid">
+      <button data-action="euroSaveLocal">この端末に保存</button>
+      <button data-action="euroLoadLocal">保存を読み込む</button>
+      <button data-action="euroExport">書き出す</button>
+      <button data-action="importSave">読み込む</button>
+      <button data-action="restart">はじめから</button>
+    </div>
+    <p class="hint">欧州モードのセーブは日本版とは別に保存される。</p>
+  </div>`;
+}
+
+function renderEuropeRight(): void {
+  const nation = europeNation(selectedCountry);
+  if (!nation) {
+    $("#rightPanel").innerHTML = "<p>地図から国を選ぶ。</p>";
+    return;
+  }
+  const index = europeGame.indexOf(nation.id);
+  const own = nation.owner === europeSnap.player;
+  let commands = "";
+  if (own) {
+    commands = `<div class="panel-section"><h3>内政・軍令（行動力1）</h3>
+      <div class="command-grid">
+        <button data-action="euroCmd" data-kind="0" data-a="${index}">経済投資<small>予算20</small></button>
+        <button data-action="euroCmd" data-kind="1" data-a="${index}">民心安定<small>予算15</small></button>
+        <button data-action="euroCmd" data-kind="2" data-a="${index}">動員<small>予算10・兵粮25</small></button>
+      </div></div>`;
+  } else {
+    const sources = europeSnap.nations
+      .map((source, sourceIndex) => ({ source, sourceIndex }))
+      .filter(
+        ({ source }) =>
+          source.owner === europeSnap.player && europeGame.adjacent(source.id, nation.id),
+      );
+    const options = sources
+      .map(
+        ({ source, sourceIndex }) =>
+          `<option value="${sourceIndex}"${sourceIndex === europeAttackFrom ? " selected" : ""}>${html(europeGame.nameOf(source.id))}（${NUM(source.troops)}兵）</option>`,
+      )
+      .join("");
+    const from = sources.find(({ sourceIndex }) => sourceIndex === europeAttackFrom)?.source;
+    commands = `<div class="panel-section"><h3>国境攻撃（行動力1）</h3>
+      ${
+        sources.length
+          ? `<div class="row"><select id="europeFrom" class="grow">${options}</select></div>
+             <div class="row"><span>兵</span><input id="europeTroopsRange" class="grow" type="range" min="100" max="${Math.max(100, Math.floor(from?.troops ?? 100))}" step="100" value="${Math.max(100, Math.floor((from?.troops ?? 100) * 0.7))}" /><span id="europeTroopsValue">${NUM(Math.max(100, Math.floor((from?.troops ?? 100) * 0.7)))}</span></div>
+             <div id="europeEstimateBox">${renderEuropeEstimate()}</div>
+             <div class="row" style="margin-top:8px"><button class="primary grow" data-action="euroAttack" data-from="${europeAttackFrom}">攻撃する</button></div>`
+          : "<p>この国へ出陣できる自領がない。</p>"
+      }
+    </div>`;
+  }
+  $("#rightPanel").innerHTML = `
+    <div class="panel-section">
+      <div class="town-head"><strong>${html(europeGame.nameOf(nation.id))}</strong><span>${html(nation.id)}</span></div>
+      <div class="kv">
+        <span>支配</span><b>${html(europeGame.nameOf(nation.owner))}</b>
+        <span>兵</span><b>${NUM(nation.troops)}</b>
+        <span>経済 / 工業</span><b>${nation.economy} / ${nation.industry}</b>
+        <span>安定度</span><b>${Math.round(nation.stability)}%</b>
+      </div>
+    </div>
+    ${commands}`;
+}
+
+function renderEuropeAll(): void {
+  if (!europeSnap) return;
+  europeSnap.selected = selectedCountry;
+  renderEuropeHud();
+  renderEuropeMap();
+  renderEuropeLeft();
+  prepareEuropeAttack();
+  renderEuropeRight();
+}
+
+function showEuropeResult(): void {
+  const titles: Record<number, string> = {
+    1: "欧州制圧",
+    2: "戦線崩壊",
+    3: "期日の決着",
+  };
+  showModal(
+    titles[europeSnap.result] ?? "決着",
+    `<p>${html(europeSnap.msg)}</p><button data-action="restart" class="primary">はじめから遊ぶ</button>`,
+    true,
+  );
+}
+
+function applyEurope(next: EuropeSnapshot): void {
+  europeSnap = next;
+  selectedCountry = next.selected;
+  renderEuropeAll();
+  try {
+    europeGame.saveLocal();
+  } catch {
+    return;
+  }
+  if (europeSnap.result !== 0 && europeSnap.result !== lastResult) {
+    lastResult = europeSnap.result;
+    showEuropeResult();
+  }
+}
+
+function setAppMode(): void {
+  const app = document.getElementById("app");
+  if (!app) return;
+  app.dataset.mode = gameMode;
+  document.getElementById("map")?.classList.toggle("hidden", gameMode === "europe");
+  document.getElementById("europeMap")?.classList.toggle("hidden", gameMode !== "europe");
+}
+
+async function startEuropeGame(
+  seed: number,
+  country: string,
+  difficulty: number,
+  length: number,
+): Promise<void> {
+  const index = europeGame.indexOf(country);
+  if (index < 0) throw new Error("国が見つからない");
+  applyEurope(europeGame.boot(seed, index, difficulty, length));
+  selectedCountry = country;
+  lastResult = 0;
+  setAppMode();
+  europeMap?.resetView();
+  europeMap?.focus(country);
+  europeMap?.invalidate();
+  renderEuropeAll();
+}
+
+function downloadEuropeSave(): void {
+  const data = JSON.stringify(europeGame.exportSave(), null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `europe-${europeSnap.year}${String(europeSnap.month).padStart(2, "0")}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function renderAll(): void {
+  if (gameMode === "europe") {
+    renderEuropeAll();
+    return;
+  }
   const key = `${snap.towns.length}:${snap.player}`;
   if (key !== townIndexKey) {
     townIndexKey = key;
@@ -750,6 +1070,11 @@ async function startGame(
   difficulty: number,
   length: number,
 ): Promise<void> {
+  if (gameMode === "europe") {
+    await startEuropeGame(seed, selectedCountry, difficulty, length);
+    return;
+  }
+  setAppMode();
   await ensureUnits3D();
   apply(engine.boot(seed, pref, difficulty, length));
   selectedPref = pref;
@@ -763,6 +1088,10 @@ async function startGame(
 }
 
 function downloadSave(): void {
+  if (gameMode === "europe") {
+    downloadEuropeSave();
+    return;
+  }
   const data = JSON.stringify(engine.exportSave(), null, 2);
   const blob = new Blob([data], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -773,9 +1102,80 @@ function downloadSave(): void {
   URL.revokeObjectURL(url);
 }
 
+function setMobilePanel(panel: string): void {
+  const app = document.getElementById("app");
+  if (!app) return;
+  app.dataset.mobilePanel = panel;
+  document.querySelectorAll<HTMLButtonElement>("[data-action='mobilePanel']").forEach((button) => {
+    const selected = button.dataset.panel === panel;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  requestAnimationFrame(() => {
+    japanMap?.resize();
+    europeMap?.resize();
+    units3d?.resize();
+  });
+}
+
 async function handleAction(action: string, el: Element): Promise<void> {
   const attr = (name: string): number => Number(el.getAttribute(name) ?? 0);
   switch (action) {
+    case "mobilePanel":
+      setMobilePanel(el.getAttribute("data-panel") ?? "map");
+      break;
+    case "selectMode": {
+      const mode = el.getAttribute("data-mode");
+      if (mode !== "japan" && mode !== "europe") break;
+      gameMode = mode;
+      renderStartOptions();
+      break;
+    }
+    case "selectCountry":
+      selectedCountry = el.getAttribute("data-country") ?? selectedCountry;
+      renderStartOptions();
+      break;
+    case "euroSelect":
+      selectedCountry = el.getAttribute("data-country") ?? selectedCountry;
+      renderAll();
+      break;
+    case "euroLeftTab":
+      europeLeftTab = el.getAttribute("data-tab") ?? "stats";
+      renderEuropeLeft();
+      break;
+    case "euroCmd":
+      applyEurope(
+        europeGame.cmd(attr("data-kind"), attr("data-a"), attr("data-b"), attr("data-c")),
+      );
+      break;
+    case "euroAttack": {
+      const from = Number(el.getAttribute("data-from") ?? europeAttackFrom);
+      const to = europeGame.indexOf(selectedCountry);
+      const troops = Number(
+        document.querySelector<HTMLInputElement>("#europeTroopsRange")?.value ?? 0,
+      );
+      applyEurope(europeGame.cmd(3, from, to, troops));
+      break;
+    }
+    case "euroSaveLocal":
+      europeGame.saveLocal();
+      renderEuropeLeft();
+      showModal("セーブ", "<p>欧州モードをこの端末に保存した。</p>");
+      break;
+    case "euroLoadLocal": {
+      const saved = europeGame.hasSave();
+      if (!saved) {
+        showModal("セーブ", "<p>欧州モードのセーブが見つからない。</p>");
+        break;
+      }
+      lastResult = 0;
+      applyEurope(europeGame.replay(saved));
+      hideModal();
+      break;
+    }
+    case "euroExport":
+      downloadEuropeSave();
+      break;
     case "selectPref":
       selectedPref = attr("data-pref");
       renderStartOptions();
@@ -792,6 +1192,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       disposeIntro();
       $("#start").classList.add("hidden");
       $("#app").classList.remove("hidden");
+      setMobilePanel("map");
       await startGame(
         Math.floor(Math.random() * 1000000000),
         selectedPref,
@@ -800,12 +1201,31 @@ async function handleAction(action: string, el: Element): Promise<void> {
       );
       break;
     case "continue": {
+      if (gameMode === "europe") {
+        const savedEurope = europeGame.hasSave();
+        if (!savedEurope) return;
+        disposeIntro();
+        $("#start").classList.add("hidden");
+        $("#app").classList.remove("hidden");
+        setAppMode();
+        setMobilePanel("map");
+        lastResult = 0;
+        applyEurope(europeGame.replay(savedEurope));
+        selectedCountry = europeSnap.player;
+        europeMap?.resetView();
+        europeMap?.focus(selectedCountry);
+        europeMap?.invalidate();
+        renderEuropeAll();
+        break;
+      }
       const saved = engine.hasSave();
       if (!saved) return;
       disposeIntro();
       $("#start").classList.add("hidden");
       $("#app").classList.remove("hidden");
+      setMobilePanel("map");
       lastResult = 0;
+      setAppMode();
       await ensureUnits3D();
       apply(engine.replay(saved));
       selectedPref = snap.player;
@@ -831,10 +1251,12 @@ async function handleAction(action: string, el: Element): Promise<void> {
       renderAll();
       break;
     case "mapReset":
-      japanMap.resetView();
+      if (gameMode === "europe") europeMap?.resetView();
+      else japanMap.resetView();
       break;
     case "mapFocus":
-      japanMap.focusTown(selectedTown);
+      if (gameMode === "europe") europeMap?.focus(selectedCountry);
+      else japanMap.focusTown(selectedTown);
       break;
     case "tile": {
       const mode = el.getAttribute("data-mode") as TileMode;
@@ -861,6 +1283,20 @@ async function handleAction(action: string, el: Element): Promise<void> {
       renderLeft();
       break;
     case "next": {
+      if (gameMode === "europe") {
+        const before = europeOwnedCount();
+        applyEurope(europeGame.nextMonth());
+        const gained = europeOwnedCount() - before;
+        if (europeSnap.report && europeSnap.result === 0) {
+          showModal(
+            `${europeSnap.year}年${europeSnap.month}月の戦報${gained > 0 ? ` ＋${gained}国` : ""}`,
+            `<span class="cutin-mark">戦報 / AFTER ACTION REPORT</span>
+             <p class="cutin-line">${html(europeSnap.report)}</p>`,
+            true,
+          );
+        }
+        break;
+      }
       const previousTowns = snap.self.towns;
       apply(engine.nextMonth());
       const gained = snap.self.towns - previousTowns;
@@ -919,6 +1355,11 @@ async function handleAction(action: string, el: Element): Promise<void> {
       apply(engine.cmd(12, attr("data-index"), attr("data-accept"), 0));
       break;
     case "saveLocal":
+      if (gameMode === "europe") {
+        europeGame.saveLocal();
+        showModal("セーブ", "<p>欧州モードをこの端末に保存した。</p>");
+        break;
+      }
       engine.saveLocal();
       showModal(
         "セーブ",
@@ -926,6 +1367,15 @@ async function handleAction(action: string, el: Element): Promise<void> {
       );
       break;
     case "loadLocal": {
+      if (gameMode === "europe") {
+        const savedEurope = europeGame.hasSave();
+        if (savedEurope) {
+          lastResult = 0;
+          applyEurope(europeGame.replay(savedEurope));
+          hideModal();
+        }
+        break;
+      }
       const saved = engine.hasSave();
       if (saved) {
         lastResult = 0;
@@ -983,6 +1433,14 @@ async function main(): Promise<void> {
       selectedPref = pref;
     },
   });
+  europeGame = new EuropeGame();
+  await europeGame.load();
+  europeMap = new EuropeMap("europeMap", europeGame.data, {
+    onCountry: (id) => {
+      selectedCountry = id;
+      renderAll();
+    },
+  });
   engine = await GameEngine.create();
   await japanMap.load();
   japanMap.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
@@ -1009,6 +1467,29 @@ document.addEventListener("input", (event) => {
     if (label) label.textContent = NUM(attackTroops);
     const box = $("#estimateBox");
     if (box) box.innerHTML = renderEstimate();
+  }
+  if (target.id === "europeTroopsRange") {
+    const label = $("#europeTroopsValue");
+    if (label) label.textContent = NUM(Number(target.value));
+    const box = $("#europeEstimateBox");
+    if (box) box.innerHTML = renderEuropeEstimate();
+  }
+  if (target.id === "europeFrom") {
+    europeAttackFrom = Number(target.value);
+    const from = europeSnap.nations[europeAttackFrom];
+    const max = Math.max(100, Math.floor(from?.troops ?? 100));
+    const value = Math.max(100, Math.floor(max * 0.7));
+    const range = document.querySelector<HTMLInputElement>("#europeTroopsRange");
+    if (range) {
+      range.max = String(max);
+      range.value = String(value);
+    }
+    const label = $("#europeTroopsValue");
+    if (label) label.textContent = NUM(value);
+    const attackButton = document.querySelector<HTMLButtonElement>('[data-action="euroAttack"]');
+    if (attackButton) attackButton.dataset.from = String(europeAttackFrom);
+    const box = $("#europeEstimateBox");
+    if (box) box.innerHTML = renderEuropeEstimate();
   }
   if (target.id === "fromTown") {
     attackFrom = Number(target.value);
@@ -1037,9 +1518,25 @@ $("#fileInput").addEventListener("change", async (event) => {
   const file = input.files?.[0];
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text()) as import("./types").SaveData;
+    const data = JSON.parse(await file.text()) as
+      | (import("./types").SaveData & { mode?: undefined })
+      | EuropeSave;
+    if (data.mode === "europe") {
+      if (!Array.isArray(data.calls)) throw new Error("形式が違う");
+      gameMode = "europe";
+      setAppMode();
+      lastResult = 0;
+      applyEurope(europeGame.replay(data));
+      selectedCountry = europeSnap.player;
+      renderEuropeAll();
+      hideModal();
+      input.value = "";
+      return;
+    }
     if (data.version !== 1 || !Array.isArray(data.calls))
       throw new Error("形式が違う");
+    gameMode = "japan";
+    setAppMode();
     lastResult = 0;
     apply(engine.replay(data));
     hideModal();
