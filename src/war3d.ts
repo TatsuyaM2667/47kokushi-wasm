@@ -66,7 +66,7 @@ interface TownProps {
   pref: number;
 }
 interface RouteData {
-  kind: "highway" | "shinkansen" | "rail";
+  kind: "highway" | "shinkansen" | "rail" | "private";
   points: [number, number][];
 }
 interface MapCallbacks {
@@ -1006,7 +1006,7 @@ export class War3D {
     this.addLine(fatLines(segmentsOf(linesOf(prefBorder), LAND_H + 0.004), 0xefe2c0, 1.3, 0.5));
 
     const kinds: Record<RouteData["kind"], [number, number]> = {
-      highway: [0xd39845, 2.2], shinkansen: [0xf0d98a, 1.8], rail: [0x8fb3a0, 1.4],
+      highway: [0xd39845, 2.2], shinkansen: [0xf0d98a, 1.8], rail: [0x8fb3a0, 1.4], private: [0xc98a6b, 1.2],
     };
     this.routePaths = routes.routes.map((r) => {
       const pts = r.points.map(([lon, lat]) => [px(lon), pz(lat)] as [number, number]);
