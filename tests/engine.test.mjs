@@ -53,7 +53,7 @@ test("出陣の見込みとコマンドが動作する", async () => {
   assert.equal(estimate.ok, 1);
   assert.ok(Number(estimate.odds) > 0 && Number(estimate.odds) <= 100);
   const after = call("cmd", 8, own.id, enemy.id, Math.floor(own.tr * 0.6));
-  assert.equal(after.ap, s.ap - 1);
+  assert.equal(after.ap, s.ap, "出陣は行動力を使わない");
   assert.equal(after.orders.length, 1);
   assert.equal(after.orders[0].to, enemy.id);
 });
@@ -156,4 +156,30 @@ test("研究で段階が上がり、体制を転換できる", async () => {
   const i = call("cmd", 19, 2, 0, 0);
   assert.equal(i.self.ideology, 2);
   assert.ok(s.factions.every((f) => f.ideology >= 0 && f.ideology <= 3));
+});
+
+test("1月で年が繰り上がる（2027年4月開始）", async () => {
+  const { call } = await createEngine();
+  let s = call("boot", 3, 13, 1, 3);
+  for (let i = 0; i < 9; i++) s = call("nextMonth");
+  assert.equal(s.month, 1);
+  assert.equal(s.year, 2028);
+});
+
+test("出陣は行動力を使わず、行動力0でも出せる", async () => {
+  const { call, ex } = await createEngine();
+  let s = call("boot", 21, 13, 1, 1);
+  const own = s.towns.filter((t) => t.o === 13);
+  let pair = null;
+  for (const a of own) {
+    const b = s.towns.find((t) => t.o !== 13 && ex.adj(a.id, t.id) === 1);
+    if (b && a.tr > 500) { pair = [a, b]; break; }
+  }
+  assert.ok(pair);
+  // 内政で行動力を使い切る
+  while (s.ap > 0) s = call("cmd", 3, own[0].id, 0, 0).ap < s.ap ? call("state") : call("cmd", 15, 0, 0, 0);
+  const before = s.ap;
+  const after = call("cmd", 8, pair[0].id, pair[1].id, 400);
+  assert.equal(after.ok, 1);
+  assert.equal(after.ap, before);
 });

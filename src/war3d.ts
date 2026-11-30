@@ -472,6 +472,7 @@ export class War3D {
   private routeLines: LineSegments2[] = [];
   private prefLabels: THREE.Sprite[] = [];
   private prefCenters: THREE.Vector3[] = [];
+  private labelArea: number[] = [];
   private labelText: string[] = [];
   private readonly world = new THREE.Group();
   private theater: Theater | null = null;
@@ -655,7 +656,7 @@ export class War3D {
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
-    this.ocean = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), material);
+    this.ocean = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), material);
     this.ocean.position.y = -0.01;
     this.ocean.receiveShadow = false;
     this.scene.add(this.ocean);
@@ -767,6 +768,9 @@ export class War3D {
       acc.set(f.properties.pref, a);
     }
     for (const [pref, [sx, sy, w]] of acc) this.prefCenters[pref] = new THREE.Vector3(px(sx / w), 0.6, pz(sy / w));
+    // ラベルを出すかは画面上での広さで決める（世界地図の遠景で名前が重ならないように）
+    this.labelArea = [];
+    for (const [pref, [, , w]] of acc) this.labelArea[pref] = w;
     this.buildLabels();
     this.placeClouds();
     this.resize();
@@ -1804,10 +1808,12 @@ export class War3D {
     this.townLines.visible = near > 0.01;
     for (const line of this.routeLines) line.visible = dist < 30 * k;
     const labelVis = THREE.MathUtils.clamp((dist - 5 * k) / (8 * k), 0, 1);
-    for (const label of this.prefLabels) {
+    // 画面上の広さ ≒ 面積(度²)×縮尺² / 距離²。日本の全国表示で東京都（約0.25度²）が残る値
+    const minArea = (0.0008 * dist * dist) / (S * S);
+    for (const [pref, label] of this.prefLabels.entries()) {
       if (!label) continue;
       label.material.opacity = labelVis * 0.95;
-      label.visible = labelVis > 0.01;
+      label.visible = labelVis > 0.01 && (this.labelArea[pref] ?? 0) >= minArea;
       const s = THREE.MathUtils.clamp(dist * 0.05, 0.5 * k, 4.2 * k);
       label.scale.set(s * 2.6, s * 0.65, 1);
       label.position.y = 0.3 * k + s * 0.2;

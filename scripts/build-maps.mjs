@@ -19,6 +19,8 @@ const OUT_FLAGS = path.join(ROOT, "public/flags");
 const REGION_FLAGS = path.join(ROOT, "node_modules/region-flags/svg");
 const UA = "47kokushi-map-builder/1.0 (one-time static file download)";
 const BBOX = [-25, 34, 60, 72];
+const EUROPE_SCOPE = { id: "europe", label: "欧州", bbox: BBOX, simplify: "9%", sliver: "40km2", seaReach: 0 };
+const WORLD_SCOPE = { id: "world", label: "世界", bbox: [-180, -58, 180, 84], simplify: "3%", sliver: "300km2", seaReach: 5.5 };
 const DATE_1939 = "1939-09-01";
 
 const SOURCES = {
@@ -287,85 +289,34 @@ const CAPS_1939 = { AUT: [16.37, 48.21], BOH: [14.42, 50.09], SVK: [17.11, 48.15
 const SEA_1939 = [["GBR", "FRA"], ["GBR", "NED"], ["GBR", "BEL"], ["GBR", "NOR"], ["GBR", "ICE"], ["GBR", "DEN"], ["DEN", "SWE"], ["DEN", "NOR"], ["SWE", "FIN"], ["EST", "FIN"], ["ITA", "ALB"], ["ITA", "GRE"], ["ITA", "MLT"], ["ITA", "FRA"], ["GRE", "TUR"], ["CYP", "TUR"], ["GER", "SWE"], ["SPA", "ITA"], ["IRE", "GBR"]];
 const SEA_MODERN = [["GBR", "FRA"], ["GBR", "NLD"], ["GBR", "BEL"], ["GBR", "NOR"], ["GBR", "ISL"], ["GBR", "DNK"], ["DNK", "SWE"], ["DNK", "NOR"], ["SWE", "FIN"], ["EST", "FIN"], ["ITA", "ALB"], ["ITA", "GRC"], ["ITA", "MLT"], ["GRC", "CYP"], ["TUR", "CYP"], ["DEU", "SWE"], ["ESP", "ITA"], ["SWE", "LVA"], ["UKR", "TUR"], ["RUS", "TUR"], ["GEO", "TUR"]];
 
-// ---------- 仕上げ ----------
-function nearestProvince(provs, lon, lat, country) {
-  let best = null;
-  let bd = Infinity;
-  for (const p of provs) {
-    if (p.country !== country) continue;
-    const d = (p.lon - lon) ** 2 + (p.lat - lat) ** 2;
-    if (d < bd) {
-      bd = d;
-      best = p;
-    }
-  }
-  return best;
-}
 
-async function finalize(geo, title, date, sources, countries, sea) {
-  const out = await ms(
-    `-i in.json -clip bbox=${BBOX.join(",")} -filter-slivers min-area=40km2 -simplify 9% weighted keep-shapes -clean -each 'cx=this.centroidX, cy=this.centroidY' -o out.json format=topojson quantization=60000`,
-    { "in.json": JSON.stringify(geo) },
-  );
-  const topo = out["out.json"];
-  const objName = Object.keys(topo.objects)[0];
-  const geoms = topo.objects[objName].geometries.filter((g) => g.type);
-  const countryIndex = new Map(countries.map((c, i) => [c.id, i]));
-  geoms.sort((a, b) => (countryIndex.get(a.properties.country) ?? 999) - (countryIndex.get(b.properties.country) ?? 999) || a.properties.nameJa.localeCompare(b.properties.nameJa, "ja"));
-  const provinces = geoms.map((g, i) => ({
-    id: i, name: g.properties.name, nameJa: g.properties.nameJa, country: g.properties.country,
-    flag: g.properties.flag || null, lon: +g.properties.cx.toFixed(3), lat: +g.properties.cy.toFixed(3),
-  }));
-  geoms.forEach((g, i) => {
-    g.properties = { id: i, name: provinces[i].nameJa, pref: (countryIndex.get(provinces[i].country) ?? -1) + 1 };
-  });
-  topo.objects = { raw: { type: "GeometryCollection", geometries: geoms } };
-  const adjacency = Object.fromEntries(countries.map((c) => [c.id, new Set()]));
-  neighbors(geoms).forEach((list, i) => {
-    for (const j of list) {
-      const a = provinces[i].country;
-      const b = provinces[j].country;
-      if (a !== b) adjacency[a]?.add(b);
-    }
-  });
-  for (const [a, b] of sea) {
-    if (adjacency[a] && adjacency[b]) {
-      adjacency[a].add(b);
-      adjacency[b].add(a);
-    }
+// ---------- 州（範囲ごと） ----------
+async function buildProvinces(scope, ne1) {
+  const inScope = (p) => scope.id === "world"
+    ? p.adm0_a3 !== "ATA" && !DROP.has(p.adm0_a3)
+    : p.longitude > BBOX[0] && p.longitude < BBOX[2] && p.latitude > BBOX[1] && p.latitude < BBOX[3] && !NON_EUROPE.has(p.adm0_a3) && !DROP.has(p.adm0_a3);
+  const adm = ne1.features.filter((f) => inScope(f.properties));
+  // 世界版：欧州以外で州が多すぎる国は地方（region）単位にまとめる
+  const perCountry = new Map();
+  for (const f of adm) {
+    const c = perCountry.get(f.properties.adm0_a3) ?? { n: 0, regions: new Set() };
+    c.n++;
+    c.regions.add(f.properties.region ?? "");
+    perCountry.set(f.properties.adm0_a3, c);
   }
-  const present = new Set(provinces.map((p) => p.country));
-  const kept = countries.filter((c) => present.has(c.id));
-  for (const c of kept) {
-    c.capProvince = nearestProvince(provinces, c.capital[0], c.capital[1], c.id)?.id ?? provinces.findIndex((p) => p.country === c.id);
-    c.label = c.capital;
-  }
-  return {
-    meta: { title, date, sources },
-    countries: kept,
-    provinces,
-    adjacency: Object.fromEntries(Object.entries(adjacency).filter(([k]) => present.has(k)).map(([k, v]) => [k, [...v].filter((x) => present.has(x)).sort()])),
-    topology: topo,
-  };
-}
-
-async function main() {
-  await fs.mkdir(path.join(CACHE, "missing"), { recursive: true });
-  await fs.mkdir(OUT_FLAGS, { recursive: true });
-  const ne1 = await readShp(await download(SOURCES.ne1, "ne1.zip"), "ne1");
-  const ne0 = await readShp(await download(SOURCES.ne0, "ne0.zip"), "ne0");
-  const cshapes = JSON.parse(await fs.readFile(await download(SOURCES.cshapes, "cshapes2.geojson"), "utf8"));
-  console.log("sources loaded");
-
-  // ---- 州のまとめ ----
-  const adm = ne1.features.filter((f) => {
+  const europeA3 = new Set(ne1.features.filter((f) => {
     const p = f.properties;
-    return p.longitude > BBOX[0] && p.longitude < BBOX[2] && p.latitude > BBOX[1] && p.latitude < BBOX[3] && !NON_EUROPE.has(p.adm0_a3) && !DROP.has(p.adm0_a3);
-  });
+    return p.longitude > BBOX[0] && p.longitude < BBOX[2] && p.latitude > BBOX[1] && p.latitude < BBOX[3] && !NON_EUROPE.has(p.adm0_a3);
+  }).map((f) => f.properties.adm0_a3));
   const groups = new Map();
   for (const f of adm) {
     const src = f.properties;
-    const k = provinceKey(src);
+    let k = provinceKey(src);
+    const stat = perCountry.get(src.adm0_a3);
+    // 日本は47都道府県のまま（日本語名がある）
+    if (scope.id === "world" && !europeA3.has(src.adm0_a3) && src.adm0_a3 !== "JPN" && stat.n > 40 && stat.regions.size >= 2 && stat.regions.size <= 40) {
+      k = { key: `${src.adm0_a3}:${src.region ?? ""}`, owner: src.adm0_a3, group: "region" };
+    }
     f.properties = { key: k.key, owner: k.owner, a3: src.adm0_a3, region: src.region ?? "", name: src.name_en || src.name, nameJa: src.name_ja || src.name_en || src.name, group: k.group };
     if (!groups.has(k.key)) groups.set(k.key, { ...f.properties });
   }
@@ -389,22 +340,22 @@ async function main() {
     const g = groups.get(f.properties.key);
     Object.assign(f.properties, { name: g.name, nameJa: g.nameJa, flag: g.flag ?? "" });
   }
-  console.log(`provinces: ${groups.size} (state flags ${flagged})`);
-
-  const provGeo = (await ms(
+  console.log(`${scope.id} provinces: ${groups.size} (state flags ${flagged})`);
+  return (await ms(
     "-i in.json -dissolve key copy-fields=owner,a3,name,nameJa,flag -o out.json format=geojson",
     { "in.json": JSON.stringify({ type: "FeatureCollection", features: adm }) },
   ))["out.json"];
+}
 
-  // ---- 現代 ----
-  const modernIds = [...new Set(provGeo.features.map((f) => f.properties.owner))];
+async function buildModern(scope, provGeo, ne0) {
+  const modernIds = [...new Set(provGeo.features.map((f) => f.properties.owner))].filter(Boolean);
   const ne0ByA3 = Object.fromEntries(ne0.features.map((f) => [f.properties.ADM0_A3, f.properties]));
   const modernCountries = [];
   for (const a3 of modernIds) {
     const p = ne0ByA3[a3] ?? {};
     const iso2 = a3 === "KOS" ? "XK" : p.ISO_A2_EH && p.ISO_A2_EH !== "-99" ? p.ISO_A2_EH : p.ISO_A2;
     modernCountries.push({
-      id: a3, name: p.NAME_EN ?? a3, nameJa: p.NAME_JA ?? a3, owner: a3, subregion: p.SUBREGION ?? "",
+      id: a3, name: p.NAME_EN || a3, nameJa: p.NAME_JA || p.NAME_EN || String(a3), owner: a3, subregion: p.SUBREGION ?? "",
       capital: CAPITALS[a3] ?? [p.LABEL_X ?? 0, p.LABEL_Y ?? 0], flag: await localFlag(iso2), party: null,
     });
   }
@@ -416,28 +367,30 @@ async function main() {
       properties: { country: f.properties.owner, name: f.properties.name, nameJa: f.properties.nameJa, flag: f.properties.flag },
     })),
   };
-  const modern = await finalize(modernGeo, "欧州 現代", new Date().toISOString().slice(0, 10), [
+  const modern = await finalize(modernGeo, `${scope.label} 現代`, new Date().toISOString().slice(0, 10), [
     "Natural Earth 10m admin-0 / admin-1 (public domain)",
     "旗: region-flags (public domain) / Wikimedia Commons（flags.json）",
-  ], modernCountries, SEA_MODERN);
-  await fs.writeFile(path.join(OUT_DATA, "europe-modern.json"), JSON.stringify(modern));
-  console.log(`modern: ${modern.countries.length} countries, ${modern.provinces.length} provinces`);
+  ], modernCountries, scope.id === "world" ? [] : SEA_MODERN, scope);
+  await fs.writeFile(path.join(OUT_DATA, `${scope.id}-modern.json`), JSON.stringify(modern));
+  console.log(`${scope.id} modern: ${modern.countries.length} countries, ${modern.provinces.length} provinces`);
+}
 
-  // ---- 1939年9月1日 ----
+async function build1939(scope, provGeo, cshapes, ne0, ne1) {
   const valid = cshapes.features.filter((f) => {
     const q = f.properties;
-    return csDate(q.gwsdate) <= DATE_1939 && csDate(q.gwedate) >= DATE_1939 && T1939[q.gwcode];
+    return csDate(q.gwsdate) <= DATE_1939 && csDate(q.gwedate) >= DATE_1939 && (scope.id === "world" || T1939[q.gwcode]);
   });
   // ダンツィヒは1938-08-30で記録が終わるが、境界は1939年9月まで変わっていない
   const danzig = cshapes.features.filter((f) => f.properties.cntry_name === "Danzig").sort((a, b) => csDate(b.properties.gwsdate).localeCompare(csDate(a.properties.gwsdate)))[0];
   const terrFeatures = [
-    ...valid.map((f) => ({ type: "Feature", geometry: f.geometry, properties: { tid: T1939[f.properties.gwcode], cap: [f.properties.caplong, f.properties.caplat] } })),
+    ...valid.map((f) => ({ type: "Feature", geometry: f.geometry, properties: { tid: T1939[f.properties.gwcode] ?? `G${f.properties.gwcode}`, gw: f.properties.gwcode, cname: f.properties.cntry_name, cap: [f.properties.caplong, f.properties.caplat] } })),
     { type: "Feature", geometry: danzig.geometry, properties: { tid: "DAN", cap: [danzig.properties.caplong, danzig.properties.caplat] } },
   ];
   const capOf = Object.fromEntries(terrFeatures.map((f) => [f.properties.tid, f.properties.cap]));
   // 優先領域：ダンツィヒ自由市と、メーメル地方（1939年3月にドイツが併合。ネマン川以北〜北緯55.88度の旧クライペダ地方）
   const memel = { type: "Feature", properties: { tid: "MEMEL" }, geometry: { type: "Polygon", coordinates: [[[20.9, 55.07], [22.15, 55.07], [22.15, 55.88], [20.9, 55.88], [20.9, 55.07]]] } };
   const priority = [terrFeatures.pop(), memel];
+  if (scope.id === "world") priority.push(...manchukuoFeatures(ne1));
   const terrClean = (await ms(
     "-i ter.json name=ter -i pri.json name=pri -erase pri target=ter -i pri.json name=pri2 -merge-layers target=ter,pri2 force name=ter -o out.json format=geojson",
     { "ter.json": JSON.stringify({ type: "FeatureCollection", features: terrFeatures }), "pri.json": JSON.stringify({ type: "FeatureCollection", features: priority }) },
@@ -467,7 +420,8 @@ async function main() {
   for (const f of pieces) {
     const p = f.properties;
     if (!p.key) continue; // CShapes にだけある海側の差分
-    const tid = (p.tid ? remap(p.tid, p) : null) ?? best(p.key); // Natural Earth にだけある海岸の差分は州の多数派へ
+    // Natural Earth にだけある海岸の差分は州の多数派へ。CShapes に無い土地（グリーンランド等）は当時の帰属表へ
+    const tid = (p.tid ? remap(p.tid, p) : null) ?? best(p.key) ?? FALLBACK_1939[p.a3];
     if (!tid) continue;
     terrPieces.push({ type: "Feature", geometry: f.geometry, properties: { k2: `${tid}|${p.key}`, country: tid, name: p.name, nameJa: p.nameJa } });
   }
@@ -476,6 +430,7 @@ async function main() {
     { "in.json": JSON.stringify({ type: "FeatureCollection", features: terrPieces }) },
   ))["out.json"];
   const countries1939 = [];
+  if (scope.id === "world") countries1939.push(...await worldCountries1939(terrFeatures, ne0));
   for (const [id, nameJa, name, owner, flag, party] of TERR_1939) {
     countries1939.push({
       id, name, nameJa, owner, subregion: "", capital: CAPS_1939[id] ?? capOf[id] ?? [0, 0],
@@ -483,17 +438,205 @@ async function main() {
       party: party ? { nameJa: party[0], name: party[1], flag: party[2].length ? await commonsFlag(party[2]) : null } : null,
     });
   }
-  const result1939 = await finalize(geo1939, "欧州 1939年9月1日", DATE_1939, [
+  const flagOf = Object.fromEntries(countries1939.map((c) => [c.id, c.flag]));
+  for (const c of countries1939) if (!c.flag && c.owner !== c.id) c.flag = flagOf[c.owner] ?? null;
+  const result1939 = await finalize(geo1939, `${scope.label} 1939年9月1日`, DATE_1939, [
     "CShapes 2.0 (Schvitz, Rüegger, Girardin, Cederman, Weidmann, Gleditsch) CC BY-NC-SA 4.0 — 本データも同ライセンス",
     "Natural Earth 10m admin-1（州の区分、public domain）",
     "旗: region-flags (public domain) / Wikimedia Commons（flags.json）",
-  ], countries1939, SEA_1939);
-  await fs.writeFile(path.join(OUT_DATA, "europe-1939.json"), JSON.stringify(result1939));
-  console.log(`1939: ${result1939.countries.length} countries, ${result1939.provinces.length} provinces`);
+  ], countries1939, scope.id === "world" ? [] : SEA_1939, scope);
+  await fs.writeFile(path.join(OUT_DATA, `${scope.id}-1939.json`), JSON.stringify(result1939));
+  console.log(`${scope.id} 1939: ${result1939.countries.length} countries, ${result1939.provinces.length} provinces`);
   for (const [id, , , , , party] of TERR_1939) {
     const c = result1939.countries.find((x) => x.id === id);
     if (!c?.flag) console.log(`  missing national flag: ${id}`);
     if (party?.[2].length && !c?.party?.flag) console.log(`  missing party flag: ${id} ${party[1]}`);
+  }
+
+}
+
+// ---------- 世界 1939 ----------
+// CShapes の植民地・委任統治領（GWコード）→ 1939-09-01 の宗主国
+const OWNER_1939 = {
+  3: "G2", 4: "G2", 6: "G2", 840: "G2",
+  21: "GBR", 31: "GBR", 51: "GBR", 52: "GBR", 53: "GBR", 80: "GBR", 110: "GBR", 420: "GBR", 451: "GBR", 452: "GBR", 462: "GBR", 472: "GBR",
+  475: "GBR", 500: "GBR", 501: "GBR", 510: "GBR", 511: "GBR", 521: "GBR", 551: "GBR", 552: "GBR", 553: "GBR", 570: "GBR", 571: "GBR", 572: "GBR",
+  590: "GBR", 625: "GBR", 663: "GBR", 665: "GBR", 681: "GBR", 6812: "GBR", 694: "GBR", 696: "GBR", 750: "GBR", 775: "GBR", 780: "GBR", 781: "GBR",
+  821: "GBR", 822: "GBR", 823: "GBR", 824: "GBR", 827: "GBR", 835: "GBR", 940: "GBR", 950: "GBR",
+  65: "FRA", 66: "FRA", 120: "FRA", 1201: "FRA", 432: "FRA", 433: "FRA", 434: "FRA", 435: "FRA", 436: "FRA", 437: "FRA", 438: "FRA", 461: "FRA",
+  471: "FRA", 481: "FRA", 482: "FRA", 483: "FRA", 484: "FRA", 522: "FRA", 580: "FRA", 585: "FRA", 600: "FRA", 615: "FRA", 616: "FRA", 652: "FRA",
+  660: "FRA", 811: "FRA", 812: "FRA", 815: "FRA", 930: "FRA", 960: "FRA",
+  411: "SPA", 602: "SPA", 610: "SPA",
+  402: "POR", 404: "POR", 540: "POR", 541: "POR", 860: "POR",
+  490: "BEL", 515: "BEL",
+  530: "ITA", 531: "ITA", 5200: "ITA", 620: "ITA",
+  115: "NED", 850: "NED",
+  713: "G740", 730: "G740", 7351: "G740",
+  911: "G900", 912: "G900",
+  565: "G560",
+};
+const COLONY_PREFIX = { GBR: "英領", FRA: "仏領", SPA: "西領", POR: "葡領", BEL: "ベルギー領", ITA: "伊領", NED: "蘭領", G2: "米領", G740: "日本領", G900: "豪領", G560: "南ア領" };
+// 当時の国名（独立国）と特別な植民地名
+const NAME_1939 = {
+  2: "アメリカ合衆国", 740: "大日本帝国", 710: "中華民国", 711: "チベット", 712: "モンゴル人民共和国", 20: "カナダ", 900: "オーストラリア連邦",
+  920: "ニュージーランド", 560: "南アフリカ連邦", 651: "エジプト王国", 645: "イラク王国", 630: "イラン帝国", 700: "アフガニスタン王国", 800: "タイ王国",
+  670: "サウジアラビア王国", 678: "イエメン王国", 790: "ネパール王国", 760: "ブータン王国", 450: "リベリア", 698: "マスカット・オマーン", 70: "メキシコ合衆国",
+  140: "ブラジル合衆国", 750: "英領インド帝国", 840: "フィリピン・コモンウェルス", 730: "朝鮮（日本統治）", 713: "台湾（日本統治）", 7351: "南樺太（日本領）",
+  625: "英埃領スーダン", 600: "仏領モロッコ", 602: "西領モロッコ", 21: "ニューファンドランド（英）", 530: "伊領エチオピア", 531: "伊領エリトリア", 5200: "伊領ソマリランド",
+  620: "伊領リビア", 850: "蘭領東インド", 652: "仏委任統治領シリア", 660: "仏委任統治領レバノン", 665: "英委任統治領パレスチナ", 663: "トランスヨルダン（英）",
+};
+// 当時の国旗（Commons の候補 → 取れなければ region-flags の現代の旗）
+const FLAG_1939 = {
+  2: ["Flag of the United States (1912–1959).svg", "iso:US"], 740: ["iso:JP"], 710: ["Flag of the Republic of China.svg", "iso:TW"],
+  711: ["Flag of Tibet.svg"], 712: ["Flag of the Mongolian People's Republic (1924–1940).svg", "iso:MN"], 20: ["Canadian Red Ensign (1921–1957).svg", "iso:CA"],
+  900: ["iso:AU"], 920: ["iso:NZ"], 560: ["Flag of South Africa (1928–1982).svg", "iso:ZA"], 651: ["Flag of the Kingdom of Egypt.svg", "Flag of Egypt (1922–1953).svg", "iso:EG"],
+  645: ["Flag of Iraq (1924–1959).svg", "iso:IQ"], 630: ["State flag of Iran (1933–1964).svg", "Flag of Iran (1933–1964).svg", "iso:IR"],
+  700: ["Flag of Afghanistan (1931–1973).svg", "iso:AF"], 800: ["iso:TH"], 670: ["Flag of Saudi Arabia (1938–1973).svg", "iso:SA"],
+  678: ["Flag of the Mutawakkilite Kingdom of Yemen.svg", "iso:YE"], 790: ["iso:NP"], 760: ["iso:BT"], 450: ["iso:LR"], 698: ["Flag of Muscat.svg", "iso:OM"],
+  750: ["British Raj Red Ensign.svg", "Flag of British India.svg"], MAN: ["Flag of Manchukuo.svg"],
+};
+const PARTY_1939 = {
+  710: ["中国国民党", "中國國民黨", ["Flag of the Kuomintang.svg"]],
+  712: ["モンゴル人民革命党", "Монгол Ардын Хувьсгалт Нам", []],
+  2: ["民主党", "Democratic Party", []],
+};
+// CShapes に無い土地の1939年の帰属（Natural Earth の国コード → 領域ID）
+const FALLBACK_1939 = { GRL: "DEN", FRO: "DEN", SJM: "NOR", ESH: "G610", ALD: "FIN" };
+
+function pointInGeometry(geometry, lon, lat) {
+  const polys = geometry?.type === "Polygon" ? [geometry.coordinates] : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
+  let inside = false;
+  for (const poly of polys) {
+    for (const ring of poly) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/** 満洲国（1932–45、日本の傀儡国家）：現代の黒竜江・吉林・遼寧で近似 */
+function manchukuoFeatures(ne1) {
+  return ne1.features
+    // buildProvinces が属性を a3/name に書き換えるので両方を見る
+    .filter((f) => (f.properties.adm0_a3 ?? f.properties.a3) === "CHN" && /Heilongjiang|Jilin|Liaoning/.test(f.properties.name_en || f.properties.name))
+    .map((f) => ({ type: "Feature", geometry: f.geometry, properties: { tid: "MAN" } }));
+}
+
+async function worldCountries1939(terrFeatures, ne0) {
+  const out = [];
+  const seen = new Set(TERR_1939.map((t) => t[0]));
+  for (const f of terrFeatures) {
+    const { tid, gw, cname, cap } = f.properties;
+    if (seen.has(tid) || !tid.startsWith("G")) continue;
+    seen.add(tid);
+    const ne = ne0.features.find((n) => pointInGeometry(n.geometry, cap[0], cap[1]))?.properties ?? {};
+    const owner = OWNER_1939[gw] ?? tid;
+    const iso2 = ne.ISO_A2_EH && ne.ISO_A2_EH !== "-99" ? ne.ISO_A2_EH : ne.ISO_A2;
+    const baseJa = ne.NAME_JA ?? cname;
+    const nameJa = NAME_1939[gw] ?? (owner !== tid ? `${COLONY_PREFIX[owner] ?? ""}${baseJa}` : baseJa);
+    const party = PARTY_1939[gw];
+    out.push({
+      id: tid, name: cname, nameJa, owner, subregion: "", capital: cap,
+      // 植民地はあとで宗主国の旗にする（FLAG_1939 に固有の旗があればそれ）
+      flag: FLAG_1939[gw] ? await flagFrom(FLAG_1939[gw]) : owner === tid ? await localFlag(iso2) : null,
+      party: party ? { nameJa: party[0], name: party[1], flag: party[2].length ? await commonsFlag(party[2]) : null } : null,
+    });
+  }
+  out.push({ id: "MAN", name: "Manchukuo", nameJa: "満洲国", owner: "MAN", subregion: "", capital: [125.32, 43.88], flag: await flagFrom(FLAG_1939.MAN), party: null });
+  return out;
+}
+
+// ---------- 仕上げ ----------
+function nearestProvince(provs, lon, lat, country) {
+  let best = null;
+  let bd = Infinity;
+  for (const p of provs) {
+    if (p.country !== country) continue;
+    const d = (p.lon - lon) ** 2 + (p.lat - lat) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+async function finalize(geo, title, date, sources, countries, sea, scope = EUROPE_SCOPE) {
+  const out = await ms(
+    `-i in.json -clip bbox=${scope.bbox.join(",")} -filter-slivers min-area=${scope.sliver} -simplify ${scope.simplify} weighted keep-shapes -clean -each 'cx=this.centroidX, cy=this.centroidY' -o out.json format=topojson quantization=60000`,
+    { "in.json": JSON.stringify(geo) },
+  );
+  const topo = out["out.json"];
+  const objName = Object.keys(topo.objects)[0];
+  const geoms = topo.objects[objName].geometries.filter((g) => g.type);
+  const countryIndex = new Map(countries.map((c, i) => [c.id, i]));
+  geoms.sort((a, b) => (countryIndex.get(a.properties.country) ?? 999) - (countryIndex.get(b.properties.country) ?? 999) || a.properties.nameJa.localeCompare(b.properties.nameJa, "ja"));
+  const provinces = geoms.map((g, i) => ({
+    id: i, name: g.properties.name, nameJa: g.properties.nameJa, country: g.properties.country,
+    flag: g.properties.flag || null, lon: +g.properties.cx.toFixed(3), lat: +g.properties.cy.toFixed(3),
+  }));
+  geoms.forEach((g, i) => {
+    g.properties = { id: i, name: provinces[i].nameJa, pref: (countryIndex.get(provinces[i].country) ?? -1) + 1 };
+  });
+  topo.objects = { raw: { type: "GeometryCollection", geometries: geoms } };
+  const adjacency = Object.fromEntries(countries.map((c) => [c.id, new Set()]));
+  neighbors(geoms).forEach((list, i) => {
+    for (const j of list) {
+      const a = provinces[i].country;
+      const b = provinces[j].country;
+      if (a !== b) adjacency[a]?.add(b);
+    }
+  });
+  for (const [a, b] of sea) {
+    if (adjacency[a] && adjacency[b]) {
+      adjacency[a].add(b);
+      adjacency[b].add(a);
+    }
+  }
+  // 世界版：海を挟んで近い州どうしを航路でつなぐ（州の重心が scope.seaReach 度以内）
+  if (scope.seaReach) {
+    const r2 = scope.seaReach ** 2;
+    for (let i = 0; i < provinces.length; i++) {
+      for (let j = i + 1; j < provinces.length; j++) {
+        const a = provinces[i], b = provinces[j];
+        if (a.country === b.country || adjacency[a.country]?.has(b.country)) continue;
+        if ((a.lon - b.lon) ** 2 + (a.lat - b.lat) ** 2 < r2) {
+          adjacency[a.country]?.add(b.country);
+          adjacency[b.country]?.add(a.country);
+        }
+      }
+    }
+  }
+  const present = new Set(provinces.map((p) => p.country));
+  const kept = countries.filter((c) => present.has(c.id));
+  for (const c of kept) {
+    c.capProvince = nearestProvince(provinces, c.capital[0], c.capital[1], c.id)?.id ?? provinces.findIndex((p) => p.country === c.id);
+    c.label = c.capital;
+  }
+  return {
+    meta: { title, date, sources },
+    countries: kept,
+    provinces,
+    adjacency: Object.fromEntries(Object.entries(adjacency).filter(([k]) => present.has(k)).map(([k, v]) => [k, [...v].filter((x) => present.has(x)).sort()])),
+    topology: topo,
+  };
+}
+
+async function main() {
+  await fs.mkdir(path.join(CACHE, "missing"), { recursive: true });
+  await fs.mkdir(OUT_FLAGS, { recursive: true });
+  const ne1 = await readShp(await download(SOURCES.ne1, "ne1.zip"), "ne1");
+  const ne0 = await readShp(await download(SOURCES.ne0, "ne0.zip"), "ne0");
+  const cshapes = JSON.parse(await fs.readFile(await download(SOURCES.cshapes, "cshapes2.geojson"), "utf8"));
+  console.log("sources loaded");
+
+  for (const scope of process.env.SCOPES ? process.env.SCOPES.split(",").map((k) => (k === "world" ? WORLD_SCOPE : EUROPE_SCOPE)) : [EUROPE_SCOPE, WORLD_SCOPE]) {
+    const provGeo = await buildProvinces(scope, ne1);
+    await buildModern(scope, provGeo, ne0);
+    await build1939(scope, provGeo, cshapes, ne0, ne1);
   }
 
   // ---- 日本の都道府県旗 ----
@@ -507,6 +650,7 @@ async function main() {
   }
   const japanFlag = await localFlag("JP");
   await localFlag("EU"); // 現代欧州シナリオの紋章
+  await localFlag("UN"); // 世界シナリオの紋章
   await fs.writeFile(path.join(OUT_DATA, "flags.json"), JSON.stringify({ japan: { national: japanFlag, prefectures: prefFlags }, credits }, null, 1));
   console.log(`flags: ${Object.keys(credits).length} files`);
 }

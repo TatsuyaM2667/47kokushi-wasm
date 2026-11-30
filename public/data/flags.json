@@ -924,9 +924,164 @@
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Community_of_Madrid.svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
+  "flags/iso-AR.svg": {
+   "source": "region-flags (npm)",
+   "file": "AR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-UY.svg": {
+   "source": "region-flags (npm)",
+   "file": "UY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ID.svg": {
+   "source": "region-flags (npm)",
+   "file": "ID.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MY.svg": {
+   "source": "region-flags (npm)",
+   "file": "MY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CL.svg": {
+   "source": "region-flags (npm)",
+   "file": "CL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BO.svg": {
+   "source": "region-flags (npm)",
+   "file": "BO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PE.svg": {
+   "source": "region-flags (npm)",
+   "file": "PE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-CY.svg": {
    "source": "region-flags (npm)",
    "file": "CY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IN.svg": {
+   "source": "region-flags (npm)",
+   "file": "IN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CN.svg": {
+   "source": "region-flags (npm)",
+   "file": "CN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IL.svg": {
+   "source": "region-flags (npm)",
+   "file": "IL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PS.svg": {
+   "source": "region-flags (npm)",
+   "file": "PS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LB.svg": {
+   "source": "region-flags (npm)",
+   "file": "LB.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ET.svg": {
+   "source": "region-flags (npm)",
+   "file": "ET.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SS.svg": {
+   "source": "region-flags (npm)",
+   "file": "SS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SO.svg": {
+   "source": "region-flags (npm)",
+   "file": "SO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KE.svg": {
+   "source": "region-flags (npm)",
+   "file": "KE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MW.svg": {
+   "source": "region-flags (npm)",
+   "file": "MW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "TZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SY.svg": {
+   "source": "region-flags (npm)",
+   "file": "SY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FR.svg": {
+   "source": "region-flags (npm)",
+   "file": "FR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SR.svg": {
+   "source": "region-flags (npm)",
+   "file": "SR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GY.svg": {
+   "source": "region-flags (npm)",
+   "file": "GY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KR.svg": {
+   "source": "region-flags (npm)",
+   "file": "KR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KP.svg": {
+   "source": "region-flags (npm)",
+   "file": "KP.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MA.svg": {
+   "source": "region-flags (npm)",
+   "file": "MA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-EH.svg": {
+   "source": "region-flags (npm)",
+   "file": "EH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CR.svg": {
+   "source": "region-flags (npm)",
+   "file": "CR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NI.svg": {
+   "source": "region-flags (npm)",
+   "file": "NI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CG.svg": {
+   "source": "region-flags (npm)",
+   "file": "CG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CD.svg": {
+   "source": "region-flags (npm)",
+   "file": "CD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BT.svg": {
+   "source": "region-flags (npm)",
+   "file": "BT.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-UA.svg": {
@@ -939,9 +1094,69 @@
    "file": "BY.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-NA.svg": {
+   "source": "region-flags (npm)",
+   "file": "NA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ZA.svg": {
+   "source": "region-flags (npm)",
+   "file": "ZA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MF.svg": {
+   "source": "region-flags (npm)",
+   "file": "MF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SX.svg": {
+   "source": "region-flags (npm)",
+   "file": "SX.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AE.svg": {
+   "source": "region-flags (npm)",
+   "file": "AE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-OM.svg": {
+   "source": "region-flags (npm)",
+   "file": "OM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-UZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "UZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "KZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TJ.svg": {
+   "source": "region-flags (npm)",
+   "file": "TJ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-LT.svg": {
    "source": "region-flags (npm)",
    "file": "LT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BR.svg": {
+   "source": "region-flags (npm)",
+   "file": "BR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MN.svg": {
+   "source": "region-flags (npm)",
+   "file": "MN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-RU.svg": {
+   "source": "region-flags (npm)",
+   "file": "RU.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-CZ.svg": {
@@ -964,11 +1179,6 @@
    "file": "LV.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
-  "flags/iso-RU.svg": {
-   "source": "region-flags (npm)",
-   "file": "RU.svg",
-   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
-  },
   "flags/iso-NO.svg": {
    "source": "region-flags (npm)",
    "file": "NO.svg",
@@ -984,9 +1194,14 @@
    "file": "FI.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
-  "flags/iso-FR.svg": {
+  "flags/iso-VN.svg": {
    "source": "region-flags (npm)",
-   "file": "FR.svg",
+   "file": "VN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KH.svg": {
+   "source": "region-flags (npm)",
+   "file": "KH.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-BE.svg": {
@@ -1029,6 +1244,16 @@
    "file": "ES.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-LA.svg": {
+   "source": "region-flags (npm)",
+   "file": "LA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KG.svg": {
+   "source": "region-flags (npm)",
+   "file": "KG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-AM.svg": {
    "source": "region-flags (npm)",
    "file": "AM.svg",
@@ -1037,6 +1262,16 @@
   "flags/iso-DK.svg": {
    "source": "region-flags (npm)",
    "file": "DK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LY.svg": {
+   "source": "region-flags (npm)",
+   "file": "LY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TN.svg": {
+   "source": "region-flags (npm)",
+   "file": "TN.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-RO.svg": {
@@ -1074,9 +1309,54 @@
    "file": "GR.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-ZM.svg": {
+   "source": "region-flags (npm)",
+   "file": "ZM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SL.svg": {
+   "source": "region-flags (npm)",
+   "file": "SL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GN.svg": {
+   "source": "region-flags (npm)",
+   "file": "GN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LR.svg": {
+   "source": "region-flags (npm)",
+   "file": "LR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CF.svg": {
+   "source": "region-flags (npm)",
+   "file": "CF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SD.svg": {
+   "source": "region-flags (npm)",
+   "file": "SD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DJ.svg": {
+   "source": "region-flags (npm)",
+   "file": "DJ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ER.svg": {
+   "source": "region-flags (npm)",
+   "file": "ER.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-AT.svg": {
    "source": "region-flags (npm)",
    "file": "AT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IQ.svg": {
+   "source": "region-flags (npm)",
+   "file": "IQ.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-IT.svg": {
@@ -1089,14 +1369,49 @@
    "file": "CH.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-IR.svg": {
+   "source": "region-flags (npm)",
+   "file": "IR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-NL.svg": {
    "source": "region-flags (npm)",
    "file": "NL.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-CI.svg": {
+   "source": "region-flags (npm)",
+   "file": "CI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-RS.svg": {
    "source": "region-flags (npm)",
    "file": "RS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ML.svg": {
+   "source": "region-flags (npm)",
+   "file": "ML.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SN.svg": {
+   "source": "region-flags (npm)",
+   "file": "SN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NG.svg": {
+   "source": "region-flags (npm)",
+   "file": "NG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BJ.svg": {
+   "source": "region-flags (npm)",
+   "file": "BJ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AO.svg": {
+   "source": "region-flags (npm)",
+   "file": "AO.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-HR.svg": {
@@ -1109,9 +1424,119 @@
    "file": "SI.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-QA.svg": {
+   "source": "region-flags (npm)",
+   "file": "QA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SA.svg": {
+   "source": "region-flags (npm)",
+   "file": "SA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BW.svg": {
+   "source": "region-flags (npm)",
+   "file": "BW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ZW.svg": {
+   "source": "region-flags (npm)",
+   "file": "ZW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PK.svg": {
+   "source": "region-flags (npm)",
+   "file": "PK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-BG.svg": {
    "source": "region-flags (npm)",
    "file": "BG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TH.svg": {
+   "source": "region-flags (npm)",
+   "file": "TH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HT.svg": {
+   "source": "region-flags (npm)",
+   "file": "HT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DO.svg": {
+   "source": "region-flags (npm)",
+   "file": "DO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TD.svg": {
+   "source": "region-flags (npm)",
+   "file": "TD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KW.svg": {
+   "source": "region-flags (npm)",
+   "file": "KW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SV.svg": {
+   "source": "region-flags (npm)",
+   "file": "SV.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GT.svg": {
+   "source": "region-flags (npm)",
+   "file": "GT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TL.svg": {
+   "source": "region-flags (npm)",
+   "file": "TL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BN.svg": {
+   "source": "region-flags (npm)",
+   "file": "BN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "DZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "MZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "SZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BI.svg": {
+   "source": "region-flags (npm)",
+   "file": "BI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-RW.svg": {
+   "source": "region-flags (npm)",
+   "file": "RW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MM.svg": {
+   "source": "region-flags (npm)",
+   "file": "MM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BD.svg": {
+   "source": "region-flags (npm)",
+   "file": "BD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AF.svg": {
+   "source": "region-flags (npm)",
+   "file": "AF.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/iso-BA.svg": {
@@ -1119,14 +1544,499 @@
    "file": "BA.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-UG.svg": {
+   "source": "region-flags (npm)",
+   "file": "UG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CU.svg": {
+   "source": "region-flags (npm)",
+   "file": "CU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HN.svg": {
+   "source": "region-flags (npm)",
+   "file": "HN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-EC.svg": {
+   "source": "region-flags (npm)",
+   "file": "EC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CO.svg": {
+   "source": "region-flags (npm)",
+   "file": "CO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PY.svg": {
+   "source": "region-flags (npm)",
+   "file": "PY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-PT.svg": {
    "source": "region-flags (npm)",
    "file": "PT.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
+  "flags/iso-TM.svg": {
+   "source": "region-flags (npm)",
+   "file": "TM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-JO.svg": {
+   "source": "region-flags (npm)",
+   "file": "JO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NP.svg": {
+   "source": "region-flags (npm)",
+   "file": "NP.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LS.svg": {
+   "source": "region-flags (npm)",
+   "file": "LS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CM.svg": {
+   "source": "region-flags (npm)",
+   "file": "CM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GA.svg": {
+   "source": "region-flags (npm)",
+   "file": "GA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NE.svg": {
+   "source": "region-flags (npm)",
+   "file": "NE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BF.svg": {
+   "source": "region-flags (npm)",
+   "file": "BF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TG.svg": {
+   "source": "region-flags (npm)",
+   "file": "TG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GH.svg": {
+   "source": "region-flags (npm)",
+   "file": "GH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GW.svg": {
+   "source": "region-flags (npm)",
+   "file": "GW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-US.svg": {
+   "source": "region-flags (npm)",
+   "file": "US.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CA.svg": {
+   "source": "region-flags (npm)",
+   "file": "CA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MX.svg": {
+   "source": "region-flags (npm)",
+   "file": "MX.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "BZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PA.svg": {
+   "source": "region-flags (npm)",
+   "file": "PA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-VE.svg": {
+   "source": "region-flags (npm)",
+   "file": "VE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PG.svg": {
+   "source": "region-flags (npm)",
+   "file": "PG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-EG.svg": {
+   "source": "region-flags (npm)",
+   "file": "EG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-YE.svg": {
+   "source": "region-flags (npm)",
+   "file": "YE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MR.svg": {
+   "source": "region-flags (npm)",
+   "file": "MR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GQ.svg": {
+   "source": "region-flags (npm)",
+   "file": "GQ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GM.svg": {
+   "source": "region-flags (npm)",
+   "file": "GM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HK.svg": {
+   "source": "region-flags (npm)",
+   "file": "HK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "NZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NC.svg": {
+   "source": "region-flags (npm)",
+   "file": "NC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AU.svg": {
+   "source": "region-flags (npm)",
+   "file": "AU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MG.svg": {
+   "source": "region-flags (npm)",
+   "file": "MG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PH.svg": {
+   "source": "region-flags (npm)",
+   "file": "PH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LK.svg": {
+   "source": "region-flags (npm)",
+   "file": "LK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CW.svg": {
+   "source": "region-flags (npm)",
+   "file": "CW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AW.svg": {
+   "source": "region-flags (npm)",
+   "file": "AW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BS.svg": {
+   "source": "region-flags (npm)",
+   "file": "BS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TC.svg": {
+   "source": "region-flags (npm)",
+   "file": "TC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TW.svg": {
+   "source": "region-flags (npm)",
+   "file": "TW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-JP.svg": {
+   "source": "region-flags (npm)",
+   "file": "JP.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PM.svg": {
+   "source": "region-flags (npm)",
+   "file": "PM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
   "flags/iso-IS.svg": {
    "source": "region-flags (npm)",
    "file": "IS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GL.svg": {
+   "source": "region-flags (npm)",
+   "file": "GL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PN.svg": {
+   "source": "region-flags (npm)",
+   "file": "PN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PF.svg": {
+   "source": "region-flags (npm)",
+   "file": "PF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TF.svg": {
+   "source": "region-flags (npm)",
+   "file": "TF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SC.svg": {
+   "source": "region-flags (npm)",
+   "file": "SC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KI.svg": {
+   "source": "region-flags (npm)",
+   "file": "KI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MH.svg": {
+   "source": "region-flags (npm)",
+   "file": "MH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TT.svg": {
+   "source": "region-flags (npm)",
+   "file": "TT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GD.svg": {
+   "source": "region-flags (npm)",
+   "file": "GD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-VC.svg": {
+   "source": "region-flags (npm)",
+   "file": "VC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BB.svg": {
+   "source": "region-flags (npm)",
+   "file": "BB.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LC.svg": {
+   "source": "region-flags (npm)",
+   "file": "LC.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DM.svg": {
+   "source": "region-flags (npm)",
+   "file": "DM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-UM.svg": {
+   "source": "region-flags (npm)",
+   "file": "UM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MS.svg": {
+   "source": "region-flags (npm)",
+   "file": "MS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AG.svg": {
+   "source": "region-flags (npm)",
+   "file": "AG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KN.svg": {
+   "source": "region-flags (npm)",
+   "file": "KN.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-VI.svg": {
+   "source": "region-flags (npm)",
+   "file": "VI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BL.svg": {
+   "source": "region-flags (npm)",
+   "file": "BL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PR.svg": {
+   "source": "region-flags (npm)",
+   "file": "PR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AI.svg": {
+   "source": "region-flags (npm)",
+   "file": "AI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-VG.svg": {
+   "source": "region-flags (npm)",
+   "file": "VG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-JM.svg": {
+   "source": "region-flags (npm)",
+   "file": "JM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KY.svg": {
+   "source": "region-flags (npm)",
+   "file": "KY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BM.svg": {
+   "source": "region-flags (npm)",
+   "file": "BM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HM.svg": {
+   "source": "region-flags (npm)",
+   "file": "HM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SH.svg": {
+   "source": "region-flags (npm)",
+   "file": "SH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MU.svg": {
+   "source": "region-flags (npm)",
+   "file": "MU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-KM.svg": {
+   "source": "region-flags (npm)",
+   "file": "KM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ST.svg": {
+   "source": "region-flags (npm)",
+   "file": "ST.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CV.svg": {
+   "source": "region-flags (npm)",
+   "file": "CV.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IO.svg": {
+   "source": "region-flags (npm)",
+   "file": "IO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SG.svg": {
+   "source": "region-flags (npm)",
+   "file": "SG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NF.svg": {
+   "source": "region-flags (npm)",
+   "file": "NF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CK.svg": {
+   "source": "region-flags (npm)",
+   "file": "CK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FJ.svg": {
+   "source": "region-flags (npm)",
+   "file": "FJ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TO.svg": {
+   "source": "region-flags (npm)",
+   "file": "TO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-WF.svg": {
+   "source": "region-flags (npm)",
+   "file": "WF.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-WS.svg": {
+   "source": "region-flags (npm)",
+   "file": "WS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SB.svg": {
+   "source": "region-flags (npm)",
+   "file": "SB.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TV.svg": {
+   "source": "region-flags (npm)",
+   "file": "TV.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MV.svg": {
+   "source": "region-flags (npm)",
+   "file": "MV.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NR.svg": {
+   "source": "region-flags (npm)",
+   "file": "NR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FM.svg": {
+   "source": "region-flags (npm)",
+   "file": "FM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GS.svg": {
+   "source": "region-flags (npm)",
+   "file": "GS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FK.svg": {
+   "source": "region-flags (npm)",
+   "file": "FK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-VU.svg": {
+   "source": "region-flags (npm)",
+   "file": "VU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NU.svg": {
+   "source": "region-flags (npm)",
+   "file": "NU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AS.svg": {
+   "source": "region-flags (npm)",
+   "file": "AS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PW.svg": {
+   "source": "region-flags (npm)",
+   "file": "PW.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GU.svg": {
+   "source": "region-flags (npm)",
+   "file": "GU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MP.svg": {
+   "source": "region-flags (npm)",
+   "file": "MP.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BH.svg": {
+   "source": "region-flags (npm)",
+   "file": "BH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MO.svg": {
+   "source": "region-flags (npm)",
+   "file": "MO.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   },
   "flags/Flag_of_Germany_1935_1945.svg": {
@@ -1147,10 +2057,22 @@
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Protectorate_of_Bohemia_and_Moravia.svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
+  "flags/Flag_of_the_Free_City_of_Danzig.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Free City of Danzig.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Free_City_of_Danzig.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
   "flags/Flag_of_Italy_1861_1946.svg": {
    "source": "Wikimedia Commons",
    "file": "Flag of Italy (1861–1946).svg",
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Italy_(1861–1946).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Albania_1939_1943.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Albania (1939–1943).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Albania_(1939–1943).svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
   "flags/Flag_of_the_Soviet_Union_1936_1955.svg": {
@@ -1159,16 +2081,40 @@
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Soviet_Union_(1936–1955).svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
+  "flags/Flag_of_Malta_1923_1943.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Malta (1923–1943).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Malta_(1923–1943).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Cyprus_1922_1960.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Cyprus (1922–1960).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Cyprus_(1922–1960).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
   "flags/Flag_of_Poland_1928_1980.svg": {
    "source": "Wikimedia Commons",
    "file": "Flag of Poland (1928–1980).svg",
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Poland_(1928–1980).svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
+  "flags/Flag_of_Spain_1938_1945.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Spain (1938–1945).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Spain_(1938–1945).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
   "flags/Bandera_FE_JONS.svg": {
    "source": "Wikimedia Commons",
    "file": "Bandera FE JONS.svg",
    "page": "https://commons.wikimedia.org/wiki/File:Bandera_FE_JONS.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Slovakia_1939_1945.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Slovakia (1939–1945).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Slovakia_(1939–1945).svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
   "flags/Flag_of_Hungary_1920_1946.svg": {
@@ -1471,14 +2417,14 @@
    "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Okinawa_Prefecture.svg",
    "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
   },
-  "flags/iso-JP.svg": {
-   "source": "region-flags (npm)",
-   "file": "JP.svg",
-   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
-  },
   "flags/iso-EU.svg": {
    "source": "region-flags (npm)",
    "file": "EU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-UN.svg": {
+   "source": "region-flags (npm)",
+   "file": "UN.svg",
    "license": "Public Domain / 著作権対象外（region-flags COPYING）"
   }
  }

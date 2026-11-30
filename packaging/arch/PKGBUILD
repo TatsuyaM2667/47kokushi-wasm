@@ -1,0 +1,21 @@
+# Arch Linux 用：リポジトリのルートで  cd packaging/arch && makepkg -si
+pkgname=kokushi47
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="四十七国志 — 3D戦略シミュレーション（デスクトップ版）"
+arch=('x86_64' 'aarch64')
+license=('custom')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3')
+makedepends=('rust' 'cargo' 'nodejs' 'npm' 'librsvg')
+source=()
+
+build() {
+  cd "$startdir/../.."
+  npm ci
+  npm run app:build
+}
+
+package() {
+  cd "$startdir/../.."
+  PREFIX=/usr DESTDIR="$pkgdir" sh packaging/install.sh
+}

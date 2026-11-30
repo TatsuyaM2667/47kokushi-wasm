@@ -1,6 +1,15 @@
 import type { CallArgs } from "./types";
+import { HISTORY_EVENTS, type HistoryEvent } from "./history";
 
-export type EuropeScenario = "1939" | "modern";
+export type EuropeScenario = "1939" | "modern" | "world1939" | "worldmodern";
+
+/** シナリオ → データファイル */
+export const SCENARIO_FILES: Record<EuropeScenario, string> = {
+  "1939": "data/europe-1939.json",
+  modern: "data/europe-modern.json",
+  world1939: "data/world-1939.json",
+  worldmodern: "data/world-modern.json",
+};
 
 export interface EuropeCountryMeta {
   id: string;
@@ -71,6 +80,12 @@ export interface EuropeSnapshot {
   result: number;
   msg: string;
   report: string;
+  /** 起きた（または条件を満たさず流れた）史実イベント */
+  fired: string[];
+  /** プレイヤーの決断待ちのイベント */
+  pending: string | null;
+  /** この月に起きたイベント（画面に出す） */
+  events: string[];
 }
 
 export interface EuropeCall {
@@ -97,6 +112,8 @@ export interface EuropeOdds {
 const SAVE_KEYS: Record<EuropeScenario, string> = {
   "1939": "47kokushi-europe1939-save-v1",
   modern: "47kokushi-europe-modern-save-v1",
+  world1939: "47kokushi-world1939-save-v1",
+  worldmodern: "47kokushi-worldmodern-save-v1",
 };
 const COMMAND_NAMES = ["経済", "安定", "動員", "攻撃"] as const;
 
@@ -113,6 +130,10 @@ function hashString(value: string): number {
 const POWER: Record<string, number> = {
   GER: 2.3, SOV: 2.0, FRA: 1.7, GBR: 1.6, ITA: 1.45, POL: 1.2, SPA: 1.05, ROM: 1.05, YUG: 1.0, TUR: 0.9,
   RUS: 2.0, DEU: 1.6, UKR: 1.25,
+  // 世界1939（欧州以外は CShapes の GW コード）
+  G2: 2.3, G740: 2.1, G710: 1.5, G20: 1.1, G900: 1.0, G560: 0.9, G140: 1.0, G70: 0.9, MAN: 0.9,
+  // 世界現代
+  USA: 2.6, CHN: 2.3, IND: 1.7, JPN: 1.4, BRA: 1.2, KOR: 1.15, PAK: 1.1, ISR: 1.1, IRN: 1.1, EGY: 1.05, SAU: 1.05, AUS: 1.05, CAN: 1.05,
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -131,7 +152,7 @@ export class EuropeGame {
   async load(scenario: EuropeScenario): Promise<EuropeData> {
     let data = this.cache.get(scenario);
     if (!data) {
-      const response = await fetch(new URL(`data/europe-${scenario}.json`, document.baseURI));
+      const response = await fetch(new URL(SCENARIO_FILES[scenario], document.baseURI));
       if (!response.ok) throw new Error(`欧州データの読み込みに失敗しました (${response.status})`);
       data = (await response.json()) as EuropeData;
       this.cache.set(scenario, data);
@@ -167,8 +188,11 @@ export class EuropeGame {
     return this.countries[index]?.id ?? "";
   }
 
+  /** 画面上の国名（プレイヤーが付けた名前があればそれ）。ゲームの計算には使わない */
+  names: Record<string, string> = {};
+
   nameOf(id: string): string {
-    return this.countries.find((country) => country.id === id)?.nameJa ?? id;
+    return this.names[id] || (this.countries.find((country) => country.id === id)?.nameJa ?? id);
   }
 
   adjacent(from: string, to: string): boolean {
@@ -231,7 +255,11 @@ export class EuropeGame {
       result: 0,
       msg: "国境を選び、内政と出陣で欧州を制する。",
       report: "",
+      fired: [],
+      pending: null,
+      events: [],
     };
+    this.runEvents();
   }
 
   private copy(): EuropeSnapshot {
@@ -288,10 +316,11 @@ export class EuropeGame {
     };
   }
 
-  private resolveAttack(fromId: string, toId: string, requested: number): string {
+  private resolveAttack(fromId: string, toId: string, requested: number, force = false): string {
     const from = this.nation(fromId);
     const target = this.nation(toId);
-    if (!from || !target || from.owner === target.owner || !this.adjacent(fromId, toId)) {
+    // force：史実イベントの侵攻は海越えも含むので隣接を問わない
+    if (!from || !target || from.owner === target.owner || (!force && !this.adjacent(fromId, toId))) {
       return "攻撃できる国境ではない。";
     }
     const troops = clamp(Math.floor(requested || from.troops * 0.7), 1, Math.floor(from.troops));
@@ -323,11 +352,19 @@ export class EuropeGame {
     }
     const [kind, a, b, c] = call.args;
     const state = this.requireState();
+    if (kind === 4 || kind === 5) {
+      // 史実イベントの決断：4=実行する 5=見送る（行動力は使わない）
+      const event = HISTORY_EVENTS.find((e) => e.id === state.pending);
+      state.pending = null;
+      if (event && kind === 4) this.applyEvent(event);
+      else if (event) this.log(`${this.nameOf(event.actor)}は「${event.title}」を見送った。`);
+      this.checkResult();
+      return;
+    }
     const from = this.nation(this.idAt(a));
     if (kind === 3) {
       if (!from || from.owner !== state.player) return;
-      if (state.ap <= 0) return;
-      state.ap -= 1;
+      // 侵攻は行動力を使わない
       this.log(this.resolveAttack(from.id, this.idAt(b), c));
       this.checkResult();
       return;
@@ -378,6 +415,9 @@ export class EuropeGame {
     state.month = (state.month % 12) + 1;
     if (state.month === 1) state.year += 1;
     state.ap = state.apMax;
+    state.pending = null; // 決めないまま月を越えたら見送り
+    state.events = [];
+    this.runEvents();
 
     const aggression = 0.16 + state.difficulty * 0.12;
     const rivals = state.nations
@@ -398,6 +438,48 @@ export class EuropeGame {
       if (target) this.log(this.resolveAttack(rival.id, target.id, rival.troops * 0.62));
     }
     this.checkResult();
+  }
+
+  /** 今月の史実イベントを起こす。プレイヤーが当事国なら決断待ちにする */
+  private runEvents(): void {
+    const state = this.requireState();
+    for (const event of HISTORY_EVENTS) {
+      if (state.fired.includes(event.id) || !event.scenarios.includes(this.scenario)) continue;
+      if (event.date[0] !== state.year || event.date[1] !== state.month) continue;
+      state.fired.push(event.id);
+      const actor = this.nation(event.actor);
+      // 当事国が既に他国に併合されていれば起きない
+      if (!actor || actor.owner !== actor.id) continue;
+      const live = event.effects.some((e) => e.type === "stability" || this.nation(e.target)?.owner === e.target);
+      if (!live) continue;
+      state.events.push(event.id);
+      if (event.actor === state.player && event.choice && !state.pending) state.pending = event.id;
+      else if (event.actor !== state.player || !event.choice) this.applyEvent(event);
+    }
+  }
+
+  private applyEvent(event: HistoryEvent): void {
+    const actor = this.nation(event.actor);
+    if (!actor) return;
+    const notes: string[] = [];
+    for (const effect of event.effects) {
+      const target = this.nation(effect.target);
+      if (!target) continue;
+      if (effect.type === "stability") {
+        target.stability = clamp(target.stability + effect.delta, 10, 95);
+      } else if (effect.type === "annex") {
+        if (target.owner !== target.id || target.owner === this.requireState().player) continue;
+        target.owner = actor.owner;
+        notes.push(`${this.nameOf(target.id)}を併合した`);
+      } else if (target.owner === target.id && target.owner !== actor.owner) {
+        notes.push(this.resolveAttack(actor.id, target.id, actor.troops * effect.ratio, true));
+      }
+    }
+    this.log(`【${event.title}】${notes.join(" ") || event.text}`);
+  }
+
+  eventInfo(id: string): HistoryEvent | undefined {
+    return HISTORY_EVENTS.find((e) => e.id === id);
   }
 
   nextMonth(): EuropeSnapshot {

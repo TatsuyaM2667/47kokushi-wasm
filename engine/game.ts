@@ -553,7 +553,8 @@ export function season(): i32 {
 }
 
 export function year(): i32 {
-  return 2027 + <i32>Math.floor(<f64>game.turn / 12.0);
+  // 開始は2027年4月（turn 0）。1月で年が繰り上がる
+  return 2027 + <i32>Math.floor(<f64>(game.turn + 3) / 12.0);
 }
 
 export function month(): i32 {
@@ -614,7 +615,8 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     message(false, "このゲームは終わっている。");
     return snapshot();
   }
-  if (game.ap <= 0) {
+  // 出陣（8）は行動力を使わない
+  if (game.ap <= 0 && kind != 8) {
     message(false, "行動力が足りない。月を進めよう。");
     return snapshot();
   }
@@ -906,7 +908,6 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   }
   a.troops -= sent;
   queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : link == 3 ? 2 : 0);
-  spend(fid);
   let est = estimate(from, to, sent);
   let odds = "?";
   let p = est.indexOf("\"odds\":\"");

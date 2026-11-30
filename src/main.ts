@@ -42,24 +42,34 @@ interface FlagsData {
   credits: Record<string, FlagCredit>;
 }
 let flagsData: FlagsData = { japan: { national: null, prefectures: [] }, credits: {} };
-const prefFlag = (pref: number): string | null => flagsData.japan.prefectures[pref - 1] ?? null;
+/** 実際の県旗（変更前） */
+const realPrefFlag = (pref: number): string | null => flagsData.japan.prefectures[pref - 1] ?? null;
+/** 表示する県旗：プレイヤーが選んだ旗があればそれ */
+const prefFlag = (pref: number): string | null => prefProfiles[pref - 1]?.img || realPrefFlag(pref);
+
+/** 旗画像として受け入れるのはこのサイト内の旗フォルダのファイルだけ（localStorage は改ざんされうる） */
+const safeFlagPath = (value: unknown): string =>
+  typeof value === "string" && /^flags\/[\w\-/]+\.(svg|png)$/.test(value) && !value.includes("..") ? value : "";
 
 // ---------- 県名・独自旗（この端末だけの表示設定） ----------
 interface PrefProfile {
   name: string;
+  /** 旗の代わりの印（絵文字など） */
   flag: string;
+  /** 選んだ旗画像（flags/…）。空なら実際の県旗 */
+  img: string;
 }
 const PREF_PROFILE_KEY = "47kokushi.prefProfiles.v1";
 
 function defaultPrefProfile(pref: number): PrefProfile {
-  return { name: PREF_NAMES[pref - 1] ?? `県${pref}`, flag: "" };
+  return { name: PREF_NAMES[pref - 1] ?? `県${pref}`, flag: "", img: "" };
 }
 
 function cleanPrefProfile(value: unknown, pref: number): PrefProfile {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const name = typeof source.name === "string" ? source.name.trim().slice(0, 12) : "";
   const flag = typeof source.flag === "string" ? source.flag.trim().slice(0, 8) : "";
-  return { name: name || defaultPrefProfile(pref).name, flag };
+  return { name: name || defaultPrefProfile(pref).name, flag, img: safeFlagPath(source.img) };
 }
 
 function loadPrefProfiles(): PrefProfile[] {
@@ -92,7 +102,52 @@ function prefLabel(pref: number): string {
 
 function applyPrefProfiles(): void {
   savePrefProfiles();
-  if (theaterLoaded === "japan") war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
+  if (theaterLoaded === "japan") {
+    war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
+    void war.setFlags([null, ...PREF_NAMES.map((_, i) => prefFlag(i + 1))]);
+  }
+  renderAll();
+}
+
+// 欧州の国名・国旗（シナリオごと、この端末だけの表示設定）
+interface NationProfile {
+  name: string;
+  img: string;
+}
+const EURO_PROFILE_KEY = "47kokushi.euroProfiles.v1";
+let euroProfiles: Record<string, Record<string, NationProfile>> = (() => {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(EURO_PROFILE_KEY) ?? "{}");
+    const out: Record<string, Record<string, NationProfile>> = {};
+    if (raw && typeof raw === "object") {
+      for (const [scen, map] of Object.entries(raw as Record<string, unknown>)) {
+        if (!map || typeof map !== "object") continue;
+        out[scen] = {};
+        for (const [id, v] of Object.entries(map as Record<string, Record<string, unknown>>)) {
+          const name = typeof v?.name === "string" ? v.name.trim().slice(0, 24) : "";
+          out[scen][id] = { name, img: safeFlagPath(v?.img) };
+        }
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+})();
+const euroProfile = (id: string): NationProfile | undefined => euroProfiles[europeGame.scenario]?.[id];
+
+function applyEuroProfiles(): void {
+  try {
+    localStorage.setItem(EURO_PROFILE_KEY, JSON.stringify(euroProfiles));
+  } catch {
+    // 保存できなくても表示は変える
+  }
+  const map = euroProfiles[europeGame.scenario] ?? {};
+  europeGame.names = Object.fromEntries(Object.entries(map).filter(([, v]) => v.name).map(([k, v]) => [k, v.name]));
+  if (theaterLoaded === europeGame.scenario) {
+    war.setPrefLabels(europeGame.countries.map((c) => europeGame.nameOf(c.id)));
+    void war.setFlags([null, ...europeGame.countries.map((c) => euroFlag(c.id))]);
+  }
   renderAll();
 }
 
@@ -103,6 +158,7 @@ const PERSONALITY_NAMES = ["好戦的", "慎重", "商人気質", "義理堅い"
 const EUROPE_LEFT_TABS = [
   { id: "stats", label: "列強" },
   { id: "news", label: "報せ" },
+  { id: "identity", label: "国旗" },
   { id: "menu", label: "記録" },
 ];
 const LEFT_TABS = [
@@ -113,7 +169,7 @@ const LEFT_TABS = [
   { id: "talent", label: "人材" },
   { id: "brand", label: "名産" },
   { id: "research", label: "研究" },
-  { id: "flag", label: "県旗" },
+  { id: "flag", label: "国旗" },
   { id: "menu", label: "記録" },
 ];
 
@@ -122,6 +178,8 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
   { id: "japan", title: "列島統一", date: "2027年4月", lead: "47都道府県・1,741市区町村。知事として隣県を併せ、日本をひとつにまとめる。" },
   { id: "1939", title: "欧州の嵐", date: "1939年9月1日", lead: "ポーランド侵攻前夜の実際の国境。併合されたオーストリア、保護領ボヘミア、ダンツィヒ自由市まで。" },
   { id: "modern", title: "現代欧州", date: "現在", lead: "今日の国境と州。45か国・736州を、国旗と州旗とともに。" },
+  { id: "world1939", title: "世界大戦前夜", date: "1939年9月1日", lead: "植民地帝国の時代の全世界。英仏の植民地、大日本帝国、満洲国、中華民国まで。" },
+  { id: "worldmodern", title: "現代世界", date: "現在", lead: "今日の全世界の国と州。" },
 ];
 
 const JAPAN_THEATER: Theater = {
@@ -158,7 +216,7 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 const isEurope = (): boolean => scenario !== "japan";
 const townById = (id: number): TownView | undefined => snap?.towns[id];
 const factionById = (id: number) => snap.factions[id - 1] ?? snap.factions[0];
-const dateOf = (turn: number): string => `${2027 + Math.floor(turn / 12)}年${((turn + 3) % 12) + 1}月`;
+const dateOf = (turn: number): string => `${2027 + Math.floor((turn + 3) / 12)}年${((turn + 3) % 12) + 1}月`;
 const relationAt = (a: number, b: number): number => snap.rel[a * 48 + b] ?? 0;
 const treatyAt = (a: number, b: number): number => snap.treaty[a * 48 + b] ?? 0;
 function treatyNames(a: number, b: number): string {
@@ -208,26 +266,33 @@ function adjacentTown(a: TownView, b: TownView): boolean {
 
 // ---------- 戦域 ----------
 function europeTheater(): Theater {
-  return {
-    id: europeGame.scenario, topology: europeGame.data.topology as Theater["topology"],
-    center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16,
-  };
+  const topology = europeGame.data.topology as Theater["topology"];
+  if (europeGame.scenario.startsWith("world")) {
+    return { id: europeGame.scenario, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5 };
+  }
+  return { id: europeGame.scenario, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16 };
 }
 
 async function ensureTheater(target: Scenario): Promise<void> {
   if (theaterLoaded === target) return;
   if (target === "japan") {
     await war.setTheater(JAPAN_THEATER);
-    await war.setFlags([null, ...flagsData.japan.prefectures]);
+    await war.setFlags([null, ...PREF_NAMES.map((_, i) => prefFlag(i + 1))]);
     war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
   } else {
     await europeGame.load(target);
+    applyEuroNames();
     await war.setTheater(europeTheater());
     const countries = europeGame.countries;
-    await war.setFlags([null, ...countries.map((c) => c.flag)]);
-    war.setPrefLabels(countries.map((c) => c.nameJa));
+    await war.setFlags([null, ...countries.map((c) => euroFlag(c.id))]);
+    war.setPrefLabels(countries.map((c) => europeGame.nameOf(c.id)));
   }
   theaterLoaded = target;
+}
+
+function applyEuroNames(): void {
+  const map = euroProfiles[europeGame.scenario] ?? {};
+  europeGame.names = Object.fromEntries(Object.entries(map).filter(([, v]) => v.name).map(([k, v]) => [k, v.name]));
 }
 
 /** 欧州の状態を地図用のスナップショットへ（州＝町、国＝県として扱う） */
@@ -246,7 +311,7 @@ function europeMapSnapshot(): MapSnapshot {
   return {
     seed: europeSnap.seed, turn: europeSnap.turn, player: index.get(europeSnap.player) ?? 1, towns,
     prefs: countries.map((c, i) => ({ id: i + 1, cap: c.capProvince, owner: index.get(nations.get(c.id)?.owner ?? c.id) ?? 0 })),
-    factions: countries.map((c, i) => ({ id: i + 1, name: c.nameJa })),
+    factions: countries.map((c, i) => ({ id: i + 1, name: europeGame.nameOf(c.id) })),
     orders: [], self: { air: 36 },
   };
 }
@@ -270,7 +335,8 @@ function hasSave(s: Scenario): boolean {
 
 async function renderSetup(): Promise<void> {
   $("#scenarioCards").innerHTML = SCENARIOS.map((s) => {
-    const emblem = s.id === "japan" ? flagsData.japan.national : s.id === "1939" ? "flags/Flag_of_Poland_1928_1980.svg" : "flags/iso-EU.svg";
+    const emblem = s.id === "japan" ? flagsData.japan.national : s.id === "1939" ? "flags/Flag_of_Poland_1928_1980.svg"
+      : s.id === "modern" ? "flags/iso-EU.svg" : "flags/iso-UN.svg";
     return `<button class="scenario-card frame${s.id === setupScenario ? " selected" : ""}" data-action="pickScenario" data-scenario="${s.id}">
       ${flagImg(emblem, "scenario-emblem")}
       <span class="scenario-date">${s.date}</span>
@@ -367,7 +433,9 @@ function renderTopbar(flag: string | null, color: string, name: string, sub: str
     <div class="res-strip">${res.map((r) => `<div class="res ${r.cls ?? ""}" title="${html(r.label)}">${icon(r.icon)}<span>${html(r.label)}</span><b>${r.value}</b></div>`).join("")}</div>
     <div class="clock">
       <div class="clock-date">${date}</div>
-      <button class="end-turn" data-action="next"${done ? " disabled" : ""}>${done ? "決着" : "月を進める"}</button>
+      ${done
+        ? '<button class="end-turn done" data-action="showResult">決着・結果を見る</button>'
+        : '<button class="end-turn" data-action="next">月を進める</button>'}
     </div>
     <button class="menu-button" data-action="${isEurope() ? "euroLeftTab" : "leftTab"}" data-tab="menu" aria-label="メニュー">≡</button>`;
 }
@@ -390,7 +458,8 @@ function renderHud(): void {
 }
 
 function renderMap(): void {
-  war.update(snap, selectedTown);
+  // 地図の吹き出しにもプレイヤーが付けた県名を出す
+  war.update({ ...snap, factions: snap.factions.map((f) => ({ ...f, name: prefLabel(f.id) })) }, selectedTown);
   const selected = townById(selectedTown);
   const flagOwner = selected?.o ?? snap.player;
   war.setFlagLabel(prefProfiles[flagOwner - 1]?.flag ?? "", colorOf(flagOwner), flagOwner);
@@ -400,7 +469,7 @@ function renderMap(): void {
   $("#mapFooter").textContent = selected ? `${selected.n}　人口${selected.pop.toFixed(1)}万　${NUM(selected.tr)}兵` : "市町村を選んで命令を出す";
   const rivals = snap.factions.filter((f) => f.alive && f.id !== snap.player).sort((a, b) => b.towns - a.towns).slice(0, 5);
   $("#mapLegend").innerHTML = [factionById(snap.player), ...rivals]
-    .map((f) => `<span class="legend-item">${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(f.name)}<b>${f.towns}</b></span>`)
+    .map((f) => `<span class="legend-item">${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}<b>${f.towns}</b></span>`)
     .join("");
 }
 
@@ -424,7 +493,7 @@ function renderNewsPanel(): string {
 function renderReportPanel(): string {
   const rows = snap.factions
     .filter((f) => f.alive || f.towns > 0)
-    .map((f) => `<tr class="${f.id === snap.player ? "mine" : ""}"><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(f.name)}</td>
+    .map((f) => `<tr class="${f.id === snap.player ? "mine" : ""}"><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td>
       <td class="num">+${f.gained}</td><td class="num">-${f.lost}</td><td class="num">${f.captured}</td></tr>`)
     .join("");
   return `<div class="panel-section"><h3>今月の戦果</h3><p>${snap.report ? html(snap.report) : "大きな合戦はなかった。"}</p></div>
@@ -435,7 +504,7 @@ function renderReportPanel(): string {
 function renderRankPanel(): string {
   const rows = snap.rankIds.slice(0, 20).map((id, i) => {
     const f = factionById(id);
-    return `<tr class="${id === snap.player ? "mine" : ""}"><td>${i + 1}</td><td>${flagImg(prefFlag(id), "flag-inline", colorOf(id))}${html(f.name)}</td>
+    return `<tr class="${id === snap.player ? "mine" : ""}"><td>${i + 1}</td><td>${flagImg(prefFlag(id), "flag-inline", colorOf(id))}${html(prefLabel(id))}</td>
       <td class="num">${f.towns}</td><td class="num">${NUM(f.troops)}</td></tr>`;
   }).join("");
   return `<div class="panel-section"><h3>列強順位</h3>
@@ -447,7 +516,7 @@ function renderDiplomacyPanel(): string {
     const from = Math.floor(code / 10);
     const type = code % 10;
     const label = type === 0 ? "同盟" : type === 1 ? "停戦" : "交易";
-    return `<div class="panel-section letter"><h3>${flagImg(prefFlag(from), "flag-inline", colorOf(from))}${html(factionById(from).name)}より書状</h3>
+    return `<div class="panel-section letter"><h3>${flagImg(prefFlag(from), "flag-inline", colorOf(from))}${html(prefLabel(from))}より書状</h3>
       <p>${label}の申し出が届いている。</p>
       <div class="row"><button class="small primary" data-action="proposal" data-index="${i}" data-accept="1">受ける</button>
       <button class="small" data-action="proposal" data-index="${i}" data-accept="0">断る</button></div></div>`;
@@ -461,7 +530,7 @@ function renderDiplomacyPanel(): string {
     seen.add(target.o);
     const f = factionById(target.o);
     const rel = relationAt(snap.player, target.o);
-    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(f.name)}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
+    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
       <td class="num ${rel >= 0 ? "good" : "warn"}">${rel > 0 ? "+" : ""}${rel}</td><td>${treatyNames(snap.player, target.o)}</td>
       <td class="actions"><button class="small" data-action="diplo" data-target="${target.o}" data-type="0">同盟</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="1">停戦</button>
@@ -535,19 +604,113 @@ function renderResearchPanel(): string {
 function renderFlagPanel(): string {
   const profile = prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref);
   const options = PREF_NAMES.map((_, i) => `<option value="${i + 1}"${i + 1 === selectedPref ? " selected" : ""}>${html(prefLabel(i + 1))}</option>`).join("");
-  return `<div class="panel-section"><h3>県旗と県名</h3>
-    <div class="flag-showcase">${flagImg(prefFlag(selectedPref), "flag-hero", colorOf(selectedPref))}<strong>${html(PREF_NAMES[selectedPref - 1])}旗</strong></div>
-    <p class="hint">県名と、旗の代わりに掲げる印（絵文字など）を変えられる。この端末だけの表示設定で、セーブには含まれない。印を空にすると実際の県旗に戻る。</p>
+  return `<div class="panel-section"><h3>国名と旗</h3>
+    <label class="field">対象<select id="prefProfileSelect">${options}</select></label>
+    <div class="flag-showcase">${flagImg(prefFlag(selectedPref), "flag-hero", colorOf(selectedPref))}
+      <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・旗印・歴史の旗）</button></div>
     <div class="pref-editor">
-      <label>対象<select id="prefProfileSelect">${options}</select></label>
-      <label>表示名<input id="prefNameInput" maxlength="12" value="${html(profile.name)}"></label>
-      <label>独自の印<input id="prefFlagInput" maxlength="8" value="${html(profile.flag)}" placeholder="空なら県旗"></label>
+      <label>名前<input id="prefNameInput" maxlength="12" value="${html(profile.name)}"></label>
+      <label>名前に添える印（絵文字など）<input id="prefFlagInput" maxlength="8" value="${html(profile.flag)}" placeholder="なし"></label>
     </div>
     <div class="row">
-      <button class="primary" data-action="savePrefProfile">反映</button>
+      <button class="primary" data-action="savePrefProfile">名前を反映</button>
+      <button data-action="resetPrefFlag"${profile.img ? "" : " disabled"}>元の県旗に戻す</button>
       <button data-action="resetPrefProfile">この県を戻す</button>
       <button data-action="resetAllPrefProfiles">すべて戻す</button>
-    </div></div>`;
+    </div>
+    <p class="hint">この端末だけの表示設定で、セーブには含まれない。</p></div>`;
+}
+
+function renderEuroIdentityPanel(): string {
+  const id = identityCountry || europeSnap.player;
+  const options = europeGame.countries.map((c) => `<option value="${html(c.id)}"${c.id === id ? " selected" : ""}>${html(europeGame.nameOf(c.id))}</option>`).join("");
+  const profile = euroProfile(id);
+  return `<div class="panel-section"><h3>国名と国旗</h3>
+    <label class="field">対象<select id="euroIdentitySelect">${options}</select></label>
+    <div class="flag-showcase">${flagImg(euroFlag(id), "flag-hero", euroColor(id))}
+      <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・旗印・歴史の旗）</button></div>
+    <div class="pref-editor"><label>国名<input id="euroNameInput" maxlength="24" value="${html(europeGame.nameOf(id))}"></label></div>
+    <div class="row">
+      <button class="primary" data-action="saveEuroName">国名を反映</button>
+      <button data-action="resetEuroFlag"${profile?.img ? "" : " disabled"}>元の旗に戻す</button>
+      <button data-action="resetEuroProfile">この国を戻す</button>
+    </div>
+    <p class="hint">この端末だけの表示設定で、セーブには含まれない。</p></div>`;
+}
+
+// ---------- 旗の検索ピッカー ----------
+interface FlagTemplate {
+  src: string;
+  name: string;
+  kind: string;
+  era: string;
+  tags?: string[];
+  kana?: string;
+}
+let templates: FlagTemplate[] | null = null;
+let flagKind = "すべて";
+let identityCountry = "";
+
+async function loadTemplates(): Promise<FlagTemplate[]> {
+  if (templates) return templates;
+  const res = await fetch(new URL("data/templates.json", document.baseURI));
+  const data = res.ok ? ((await res.json()) as { templates: FlagTemplate[] }) : { templates: [] };
+  const prefs = PREF_NAMES.map((name, i) => ({ src: realPrefFlag(i + 1) ?? "", name: `${name}の県旗`, kind: "都道府県旗", era: "現代" })).filter((t) => t.src);
+  const real = Object.entries(flagsData.credits)
+    .filter(([src]) => !flagsData.japan.prefectures.includes(src))
+    .map(([src, c]) => ({ src, name: c.file.replace(/\.svg$/i, "").replace(/^Flag of /, "").replace(/_/g, " "), kind: src.startsWith("flags/iso-") ? "国旗" : "国旗・州旗・党旗", era: "" }));
+  templates = [...data.templates, ...prefs, ...real];
+  return templates;
+}
+
+/** カタカナ→ひらがな、全角英数→半角、小文字化（検索の表記ゆれを吸収） */
+const normalize = (s: string): string =>
+  s.normalize("NFKC").toLowerCase().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+function renderFlagResults(): void {
+  const box = document.querySelector<HTMLElement>("#flagResults");
+  if (!box || !templates) return;
+  const query = normalize(document.querySelector<HTMLInputElement>("#flagSearch")?.value ?? "").trim();
+  const words = query.split(/\s+/).filter(Boolean);
+  const hits = templates.filter((t) => {
+    if (flagKind !== "すべて" && t.kind !== flagKind) return false;
+    if (!words.length) return true;
+    const hay = normalize(`${t.name} ${t.kind} ${t.era} ${(t.tags ?? []).join(" ")} ${t.kana ?? ""} ${t.src}`);
+    return words.every((w) => hay.includes(w));
+  });
+  box.innerHTML = hits.slice(0, 240).map((t) => `<button class="flag-choice" data-action="pickFlag" data-src="${html(t.src)}" title="${html(t.name)}">
+    <img src="${html(t.src)}" alt="" loading="lazy" decoding="async"><span>${html(t.name)}</span><small>${html([t.kind, t.era].filter(Boolean).join("・"))}</small></button>`).join("")
+    || "<p class='hint'>見つからない。別の言葉で探す（例：徳川、葵、菱、ローマ、とくがわ）。</p>";
+  $("#flagCount").textContent = `${hits.length}件${hits.length > 240 ? "（上位240件を表示）" : ""}`;
+}
+
+async function openFlagPicker(): Promise<void> {
+  const list = await loadTemplates();
+  const kinds = ["すべて", ...new Set(list.map((t) => t.kind))];
+  showModal("旗を選ぶ", `
+    <input id="flagSearch" class="flag-search" type="search" placeholder="名前・時代・紋の形で探す（例：徳川、葵、武田菱、戦国、ローマ、オスマン、とくがわ）" autocomplete="off">
+    <div class="chip-row">${kinds.map((k) => `<button class="small${k === flagKind ? " selected" : ""}" data-action="flagKind" data-kind="${html(k)}">${html(k)}</button>`).join("")}</div>
+    <p class="hint" id="flagCount"></p>
+    <div id="flagResults" class="flag-results"></div>`);
+  $("#modal").classList.add("wide");
+  renderFlagResults();
+  document.querySelector<HTMLInputElement>("#flagSearch")?.focus();
+}
+
+function pickFlag(src: string): void {
+  const safe = safeFlagPath(src);
+  if (!safe) return;
+  if (isEurope()) {
+    const id = identityCountry || europeSnap.player;
+    const scen = europeGame.scenario;
+    euroProfiles[scen] ??= {};
+    euroProfiles[scen][id] = { name: euroProfiles[scen][id]?.name ?? "", img: safe };
+    applyEuroProfiles();
+  } else {
+    prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: safe };
+    applyPrefProfiles();
+  }
+  hideModal();
 }
 
 function renderLeft(): void {
@@ -643,7 +806,7 @@ function renderRight(): void {
     const fromTown = townById(attackFrom);
     const landing = fromTown && reachTown(fromTown, t) === 3;
     const max = townById(attackFrom)?.tr ?? 0;
-    commands = `<div class="panel-section"><h3>出陣<small>行動力1</small></h3>
+    commands = `<div class="panel-section"><h3>出陣<small>行動力不要</small></h3>
       ${sources.length
         ? `<label class="field">出撃元<select id="fromTown">${options}</select></label>
           <div class="row"><span>兵</span><input id="troopsRange" class="grow" type="range" min="100" max="${Math.max(100, max)}" step="100" value="${Math.min(attackTroops, Math.max(100, max))}" />
@@ -664,7 +827,7 @@ function renderRight(): void {
       <div><strong>${html(t.n)}</strong><span>${html(prefLabel(t.p))}</span></div>
     </div>
     <div class="panel-section">
-      <div class="owner-row">${flagImg(prefFlag(t.o), "flag-inline", colorOf(t.o))}支配：<b>${html(owner.name)}</b></div>
+      <div class="owner-row">${flagImg(prefFlag(t.o), "flag-inline", colorOf(t.o))}支配：<b>${html(prefLabel(owner.id))}</b></div>
       <div class="badges">${badges.join("")}</div>
       <dl class="kv">
         <dt>人口</dt><dd>${t.pop.toFixed(1)}万人</dd>
@@ -681,7 +844,7 @@ function renderRight(): void {
 // ---------- 欧州 ----------
 const euroNation = (id: string) => europeSnap.nations.find((n) => n.id === id);
 const euroOwnedCount = (): number => europeSnap.nations.filter((n) => n.owner === europeSnap.player).length;
-const euroFlag = (id: string): string | null => europeGame.country(id)?.flag ?? null;
+const euroFlag = (id: string): string | null => euroProfile(id)?.img || (europeGame.country(id)?.flag ?? null);
 const euroColor = (id: string): string => colorOf(europeGame.indexOf(id) + 1);
 
 function prepareEuropeAttack(): void {
@@ -713,7 +876,7 @@ function renderEuropeHud(): void {
   const troops = owned.reduce((s, n) => s + n.troops, 0);
   const stability = owned.length ? owned.reduce((s, n) => s + n.stability, 0) / owned.length : 0;
   const industry = owned.reduce((s, n) => s + n.industry, 0);
-  renderTopbar(me?.flag ?? null, euroColor(europeSnap.player), me?.nameJa ?? "", me?.party ? me.party.nameJa : DIFFICULTY_LONG[europeSnap.difficulty], [
+  renderTopbar(euroFlag(europeSnap.player), euroColor(europeSnap.player), europeGame.nameOf(europeSnap.player), me?.party ? me.party.nameJa : DIFFICULTY_LONG[europeSnap.difficulty], [
     { icon: "gold", label: "予算", value: NUM(europeSnap.budget) },
     { icon: "food", label: "兵糧", value: NUM(europeSnap.food), cls: europeSnap.food < 50 ? "warn" : "" },
     { icon: "sword", label: "兵力", value: NUM(troops) },
@@ -732,9 +895,9 @@ function renderEuropeMap(): void {
   const owner = euroNation(selectedCountry)?.owner ?? selectedCountry;
   war.setFlagLabel("", euroColor(owner), europeGame.indexOf(owner) + 1);
   const c = europeGame.country(selectedCountry);
-  $("#mapTitle").innerHTML = c ? `${flagImg(c.flag, "flag-inline")}${html(c.nameJa)}${province?.country === c.id ? `<span>／${html(province.nameJa)}</span>` : ""}` : "欧州";
+  $("#mapTitle").innerHTML = c ? `${flagImg(euroFlag(c.id), "flag-inline")}${html(europeGame.nameOf(c.id))}${province?.country === c.id ? `<span>／${html(province.nameJa)}</span>` : ""}` : "欧州";
   const n = euroNation(selectedCountry);
-  $("#mapFooter").textContent = n ? `${c?.nameJa ?? ""}　支配 ${europeGame.nameOf(n.owner)}　${NUM(n.troops)}兵` : "国境を選んで命令を出す";
+  $("#mapFooter").textContent = n ? `${europeGame.nameOf(selectedCountry)}　支配 ${europeGame.nameOf(n.owner)}　${NUM(n.troops)}兵` : "国境を選んで命令を出す";
   const powers = new Map<string, number>();
   for (const nation of europeSnap.nations) powers.set(nation.owner, (powers.get(nation.owner) ?? 0) + 1);
   const top = [...powers.entries()].sort((a, b) => Number(b[0] === europeSnap.player) - Number(a[0] === europeSnap.player) || b[1] - a[1]).slice(0, 6);
@@ -748,6 +911,10 @@ function renderEuropeLeft(): void {
         <span>${flagImg(euroFlag(n.id), "flag-inline")}${html(europeGame.nameOf(n.id))}</span>
         <span>${n.owner !== n.id ? `${flagImg(euroFlag(n.owner), "flag-inline")}` : ""}${NUM(n.troops)}</span></button>`).join("");
     $("#leftPanel").innerHTML = `<div class="panel-section"><h3>列強の戦力</h3><div class="town-list">${rows}</div></div>`;
+    return;
+  }
+  if (europeLeftTab === "identity") {
+    $("#leftPanel").innerHTML = renderEuroIdentityPanel();
     return;
   }
   if (europeLeftTab === "news") {
@@ -793,7 +960,7 @@ function renderEuropeRight(): void {
     const from = sources.find(({ sourceIndex }) => sourceIndex === europeAttackFrom)?.source;
     const max = Math.max(100, Math.floor(from?.troops ?? 100));
     const value = Math.max(100, Math.floor(max * 0.7));
-    commands = `<div class="panel-section"><h3>国境攻撃<small>行動力1</small></h3>
+    commands = `<div class="panel-section"><h3>国境攻撃<small>行動力不要</small></h3>
       ${sources.length
         ? `<label class="field">出撃元<select id="europeFrom">${options}</select></label>
            <div class="row"><span>兵</span><input id="europeTroopsRange" class="grow" type="range" min="100" max="${max}" step="100" value="${value}" /><b id="europeTroopsValue">${NUM(value)}</b></div>
@@ -803,8 +970,8 @@ function renderEuropeRight(): void {
   }
   const provinceBlock = province && province.country === c.id
     ? `<div class="panel-section province-head">
-        ${flagImg(province.flag ?? c.flag, "flag-banner")}
-        <div><strong>${html(province.nameJa)}</strong><span>${province.flag ? "州旗" : "州"}・${html(c.nameJa)}</span></div>
+        ${flagImg(province.flag ?? euroFlag(c.id), "flag-banner")}
+        <div><strong>${html(province.nameJa)}</strong><span>${province.flag ? "州旗" : "州"}・${html(europeGame.nameOf(c.id))}</span></div>
       </div>`
     : "";
   const provinces = europeGame.data.provinces.filter((p) => p.country === c.id);
@@ -812,9 +979,9 @@ function renderEuropeRight(): void {
     <span>${flagImg(p.flag, "flag-inline", euroColor(c.id))}${html(p.nameJa)}</span></button>`).join("");
   $("#rightPanel").innerHTML = `${provinceBlock}
     <div class="panel-section nation-block">
-      ${flagImg(c.flag, "flag-hero")}
-      <h3 class="nation-name">${html(c.nameJa)}</h3><p class="official">${html(c.name)}</p>
-      ${nation.owner !== nation.id ? `<div class="owner-row">${flagImg(ownerMeta?.flag, "flag-inline")}支配：<b>${html(ownerMeta?.nameJa ?? nation.owner)}</b></div>` : ""}
+      ${flagImg(euroFlag(c.id), "flag-hero")}
+      <h3 class="nation-name">${html(europeGame.nameOf(c.id))}</h3><p class="official">${html(c.name)}</p>
+      ${nation.owner !== nation.id ? `<div class="owner-row">${flagImg(euroFlag(nation.owner), "flag-inline")}支配：<b>${html(europeGame.nameOf(ownerMeta?.id ?? nation.owner))}</b></div>` : ""}
       ${c.party ? `<div class="party-row">${flagImg(c.party.flag, "flag-party", "#2a2a2a")}<div><small>与党</small><b>${html(c.party.nameJa)}</b><i>${html(c.party.name)}</i></div></div>` : ""}
       <dl class="kv">
         <dt>兵</dt><dd>${NUM(nation.troops)}</dd>
@@ -835,6 +1002,25 @@ function renderEuropeAll(): void {
   renderEuropeLeft();
   prepareEuropeAttack();
   renderEuropeRight();
+}
+
+/** 今月の史実イベントを出す。決断待ちがあれば選択ボタン付き。出したら true */
+function showEuropeEvents(report = ""): boolean {
+  const ids = europeSnap.events ?? [];
+  if (!ids.length && !europeSnap.pending) return false;
+  const cards = ids.map((id) => {
+    const e = europeGame.eventInfo(id);
+    if (!e) return "";
+    const pending = europeSnap.pending === id;
+    return `<article class="event-card">
+      <header>${flagImg(euroFlag(e.actor), "flag-banner", euroColor(e.actor))}<div><small>${e.date[0]}年${e.date[1]}月・${html(europeGame.nameOf(e.actor))}</small><h3>${html(e.title)}</h3></div></header>
+      <p>${html(e.text)}</p>
+      ${pending ? `<div class="row"><button class="primary grow" data-action="euroCmd" data-kind="4" data-a="0">${html(e.choice ?? "実行する")}</button>
+        <button data-action="euroCmd" data-kind="5" data-a="0">見送る</button></div>` : ""}
+    </article>`;
+  }).join("");
+  showModal("歴史の転換点", `${cards}${report ? `<p class="cutin-line">${html(report)}</p>` : ""}`, true);
+  return true;
 }
 
 function showEuropeResult(): void {
@@ -928,10 +1114,12 @@ function showModal(title: string, body: string, cutin = false): void {
 
 function hideModal(): void {
   $("#modal").classList.add("hidden");
-  $("#modal").classList.remove("cutin");
+  $("#modal").classList.remove("cutin", "wide");
 }
 
-function showCredits(): void {
+async function showCredits(): Promise<void> {
+  const list = await loadTemplates().catch(() => [] as FlagTemplate[]);
+  const tpl = (list as (FlagTemplate & { credit?: string; page?: string })[]).filter((t) => t.credit);
   const rows = Object.entries(flagsData.credits).sort((a, b) => a[1].file.localeCompare(b[1].file)).map(([path, c]) => `<tr>
     <td>${flagImg(path, "flag-inline")}</td>
     <td>${c.page ? `<a href="${html(c.page)}" target="_blank" rel="noopener">${html(c.file)}</a>` : html(c.file)}</td>
@@ -945,7 +1133,10 @@ function showCredits(): void {
     </ul>
     <h3>旗（${Object.keys(flagsData.credits).length}点）</h3>
     <p class="hint">すべてこのサイト内のファイルから表示している。外部への問い合わせはしない。</p>
-    <div class="credit-table"><table class="table"><tbody>${rows}</tbody></table></div>`);
+    <div class="credit-table"><table class="table"><tbody>${rows}</tbody></table></div>
+    <h3>旗テンプレート（${tpl.length}点）</h3>
+    <p class="hint">家紋・旗印・馬印・藩旗・歴史上の国旗。Wikimedia Commons の画像を縮小して同梱（各ファイル頁にライセンスあり）。</p>
+    <details><summary>一覧を開く</summary><ul class="credit-list">${tpl.map((t) => `<li><a href="${html((t as { page?: string }).page ?? "")}" target="_blank" rel="noopener">${html(t.name)}</a></li>`).join("")}</ul></details>`);
 }
 
 function showContinueMenu(): void {
@@ -987,6 +1178,7 @@ async function startEurope(target: EuropeScenario, seed: number): Promise<void> 
     selectedProvince = -1;
   });
   war.focusTown(europeGame.country(selectedCountry)?.capProvince ?? 0);
+  showEuropeEvents();
 }
 
 async function continueGame(target: Scenario): Promise<void> {
@@ -1044,7 +1236,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       if (engineReady) showContinueMenu();
       break;
     case "credits":
-      showCredits();
+      await showCredits();
       break;
     case "backToTitle":
       showScreen("title");
@@ -1101,9 +1293,12 @@ async function handleAction(action: string, el: Element): Promise<void> {
       europeLeftTab = el.getAttribute("data-tab") ?? "stats";
       renderEuropeLeft();
       break;
-    case "euroCmd":
-      applyEurope(europeGame.cmd(attr("data-kind"), attr("data-a"), attr("data-b"), attr("data-c")));
+    case "euroCmd": {
+      const kind = attr("data-kind");
+      if (kind === 4 || kind === 5) hideModal(); // 史実イベントの決断
+      applyEurope(europeGame.cmd(kind, attr("data-a"), attr("data-b"), attr("data-c")));
       break;
+    }
     case "euroAttack": {
       const from = Number(el.getAttribute("data-from") ?? europeAttackFrom);
       const troops = Number(document.querySelector<HTMLInputElement>("#europeTroopsRange")?.value ?? 0);
@@ -1176,11 +1371,13 @@ async function handleAction(action: string, el: Element): Promise<void> {
         const report = europeGame.nextMonth();
         applyEurope(report);
         const gained = euroOwnedCount() - before;
-        if (europeSnap.report && europeSnap.result === 0) {
+        if ((europeSnap.report || europeSnap.events?.length) && europeSnap.result === 0) {
           await waitForBattle();
           if (europeSnap !== report) break;
-          showModal(`${europeSnap.year}年${europeSnap.month}月の戦報${gained > 0 ? ` ＋${gained}国` : ""}`,
-            `<p class="cutin-line">${html(europeSnap.report)}</p>`, true);
+          if (!showEuropeEvents(europeSnap.report)) {
+            showModal(`${europeSnap.year}年${europeSnap.month}月の戦報${gained > 0 ? ` ＋${gained}国` : ""}`,
+              `<p class="cutin-line">${html(europeSnap.report)}</p>`, true);
+          }
         }
         break;
       }
@@ -1208,7 +1405,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "diplo": {
       const target = attr("data-target");
-      $("#rightPanel").insertAdjacentHTML("afterbegin", `<div class="panel-section letter"><h3>${html(factionById(target).name)}への申し出</h3>
+      $("#rightPanel").insertAdjacentHTML("afterbegin", `<div class="panel-section letter"><h3>${html(prefLabel(target))}への申し出</h3>
         <div class="row"><button class="small primary" data-action="diploSend" data-target="${target}" data-type="${attr("data-type")}">送る（予算は成功時のみ）</button>
         <button class="small" data-action="giftTo" data-target="${target}">贈り物（30）</button></div></div>`);
       setMobilePanel("right");
@@ -1264,6 +1461,44 @@ async function handleAction(action: string, el: Element): Promise<void> {
     case "closeModal":
       hideModal();
       break;
+    case "showResult":
+      if (isEurope()) showEuropeResult();
+      else showResult();
+      break;
+    case "openFlagPicker":
+      await openFlagPicker();
+      break;
+    case "flagKind":
+      flagKind = el.getAttribute("data-kind") ?? "すべて";
+      document.querySelectorAll("[data-action='flagKind']").forEach((b) => b.classList.toggle("selected", b.getAttribute("data-kind") === flagKind));
+      renderFlagResults();
+      break;
+    case "pickFlag":
+      pickFlag(el.getAttribute("data-src") ?? "");
+      break;
+    case "resetPrefFlag":
+      prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: "" };
+      applyPrefProfiles();
+      break;
+    case "saveEuroName": {
+      const id = identityCountry || europeSnap.player;
+      const scen = europeGame.scenario;
+      euroProfiles[scen] ??= {};
+      euroProfiles[scen][id] = { img: euroProfiles[scen][id]?.img ?? "", name: $<HTMLInputElement>("#euroNameInput").value.trim().slice(0, 24) };
+      applyEuroProfiles();
+      break;
+    }
+    case "resetEuroFlag":
+    case "resetEuroProfile": {
+      const id = identityCountry || europeSnap.player;
+      const current = euroProfiles[europeGame.scenario]?.[id];
+      if (current) {
+        if (action === "resetEuroFlag") current.img = "";
+        else delete euroProfiles[europeGame.scenario][id];
+      }
+      applyEuroProfiles();
+      break;
+    }
   }
 }
 
@@ -1305,16 +1540,28 @@ async function main(): Promise<void> {
   $(".title-screen").classList.add("ready");
 }
 
+// 想定外のエラーは黙って止まらず画面に出す（同じ内容は一度だけ）
+let lastError = "";
+function reportError(error: unknown): void {
+  const text = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
+  if (text === lastError) return;
+  lastError = text;
+  console.error(error);
+  showModal("エラーが起きました", `<p>ゲームの処理中に問題が起きた。この画面のスクリーンショットを送ってもらえると直せる。セーブは自動で残っている。</p>
+    <pre class="error-text">${html(text.slice(0, 1200))}</pre>`);
+}
+window.addEventListener("error", (event) => reportError(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => reportError(event.reason));
+
 document.addEventListener("click", (event) => {
   const el = (event.target as Element).closest<Element>("[data-action]");
   if (!el || (el as HTMLButtonElement).disabled) return;
-  void handleAction(el.getAttribute("data-action") ?? "", el).catch((error: unknown) => {
-    showModal("エラー", `<p>${html(String(error))}</p>`);
-  });
+  void handleAction(el.getAttribute("data-action") ?? "", el).catch(reportError);
 });
 
 document.addEventListener("input", (event) => {
   const target = event.target as HTMLInputElement;
+  if (target.id === "flagSearch") renderFlagResults();
   if (target.id === "troopsRange") {
     attackTroops = Number(target.value);
     $("#troopsValue").textContent = NUM(attackTroops);
@@ -1331,6 +1578,10 @@ document.addEventListener("change", (event) => {
   if (target.id === "prefProfileSelect") {
     selectedPref = Number(target.value);
     renderLeft();
+  }
+  if (target.id === "euroIdentitySelect") {
+    identityCountry = target.value;
+    renderEuropeLeft();
   }
   if (target.id === "europeFrom") {
     europeAttackFrom = Number(target.value);

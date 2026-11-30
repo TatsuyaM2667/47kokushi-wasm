@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=四十七国志
+Name[en]=Kokushi 47
+Comment=3D戦略シミュレーション
+Exec=kokushi47
+Icon=kokushi47
+Terminal=false
+Categories=Game;StrategyGame;
