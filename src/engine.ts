@@ -8,6 +8,7 @@ interface WasmExports extends WebAssembly.Exports {
   state(): number;
   odds(from: number, to: number, troops: number): number;
   adj(from: number, to: number): number;
+  reachable(from: number, to: number): number;
 }
 
 const SAVE_KEY = "47kokushi-wasm-save-v1";
@@ -83,6 +84,11 @@ export class GameEngine {
 
   adjacent(from: number, to: number): number {
     return this.exports.adj(from, to);
+  }
+
+  /** 攻め込める経路：0=不可 1=陸 2=航路 3=上陸 */
+  reachable(from: number, to: number): number {
+    return this.exports.reachable(from, to);
   }
 
   exportSave(): SaveData {

@@ -1,4 +1,4 @@
-import { newGame, command, endMonth, snapshot, estimate, game, adjacent } from "./game";
+import { newGame, command, endMonth, snapshot, estimate, game, adjacent, reach } from "./game";
 
 export function boot(seed: i32, pref: i32, difficulty: i32, length: i32): string {
   newGame(seed, pref, difficulty, length);
@@ -25,3 +25,7 @@ export function adj(from: i32, to: i32): i32 {
   return adjacent(from, to);
 }
 
+
+export function reachable(from: i32, to: i32): i32 {
+  return reach(from, to);
+}

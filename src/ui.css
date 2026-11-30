@@ -442,6 +442,21 @@ input[type="range"] { accent-color: var(--brass); box-shadow: none; background: 
 .flag-showcase { text-align: center; margin-bottom: 8px; }
 .flag-showcase strong { display: block; margin-top: 6px; font-family: var(--font-display); }
 
+/* ---------- 研究・体制 ---------- */
+.tech-tree { display: grid; gap: 4px; }
+.tech-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(0, 0, 0, 0.28); box-shadow: var(--bevel-in); }
+.tech-row > div { flex: 1; min-width: 0; }
+.tech-row b { font-family: var(--font-display); margin-right: 8px; }
+.tech-row small { display: block; font-size: 11px; }
+.tech-row button small { display: block; color: var(--brass-hi); }
+.ideology-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ideology { display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; text-align: left; padding: 6px 8px; }
+.ideology i, .current-ideology i { width: 12px; height: 12px; border-radius: 50%; align-self: center; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--brass-lo); display: inline-block; }
+.ideology small { grid-column: 2; font-size: 10.5px; }
+.ideology.selected:disabled { opacity: 1; }
+.current-ideology { display: flex; align-items: center; gap: 6px; }
+.hint .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; color: var(--brass); }
+
 /* ---------- 地図 ---------- */
 .map-area { position: relative; min-height: 0; overflow: hidden; border: 1px solid #000; box-shadow: 0 0 0 1px var(--brass-lo), var(--frame-shadow); }
 #map { position: absolute; inset: 0; overflow: hidden; background: #0a1218; cursor: crosshair; z-index: var(--z-map); touch-action: none; }

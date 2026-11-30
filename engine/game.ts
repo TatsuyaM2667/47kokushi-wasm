@@ -7,6 +7,19 @@ import {
   REAL_TAX, REAL_GROWTH, REAL_ELDER, REAL_CAPITAL, REAL_PORT, REAL_SPECIAL,
   REAL_LAND_EDGES, REAL_SEA_EDGES, REAL_PREF_POP,
 } from "./realdata";
+import { REAL_COASTAL } from "./coast";
+
+// 研究系統（航空は従来の airTech）
+export const TECH_INFANTRY: i32 = 0;
+export const TECH_FORT: i32 = 1;
+export const TECH_NAVY: i32 = 2;
+export const TECH_INDUSTRY: i32 = 3;
+export const TECH_MAX: i32 = 3;
+// イデオロギー
+export const IDEO_DEMOCRACY: i32 = 0;
+export const IDEO_MONARCHY: i32 = 1;
+export const IDEO_FASCISM: i32 = 2;
+export const IDEO_COMMUNISM: i32 = 3;
 
 export class Town {
   id: i32 = 0;
@@ -57,6 +70,8 @@ export class Faction {
   vassalOf: i32 = 0;
   captured: i32 = 0;
   lost: i32 = 0;
+  tech: i32[] = [0, 0, 0, 0];
+  ideology: i32 = 0;
 }
 
 export class Order {
@@ -299,6 +314,31 @@ function buildNeighbors(): void {
   }
 }
 
+/** 攻め込める経路：1=陸続き 2=航路 3=上陸（自領の港から敵の海岸の町へ。船が要る） */
+export function reach(from: i32, to: i32): i32 {
+  let link = adjacent(from, to);
+  if (link != 0) return link;
+  if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length || from == to) return 0;
+  // 出航元は「港」かつ実際に海岸に面した町に限る（港データには内陸の区も含まれるため）
+  if (game.towns[from].port == 1 && REAL_COASTAL[from] == 1 && REAL_COASTAL[to] == 1) return 3;
+  return 0;
+}
+
+function attackMod(f: Faction): f64 {
+  return (1.0 + <f64>f.tech[TECH_INFANTRY] * 0.08) * (f.ideology == IDEO_FASCISM ? 1.1 : 1.0);
+}
+
+function defenseMod(f: Faction): f64 {
+  return (1.0 + <f64>f.tech[TECH_FORT] * 0.08) * (f.ideology == IDEO_MONARCHY ? 1.05 : 1.0);
+}
+
+/** 渡海・上陸の攻撃力の割引。海軍研究で小さくなる */
+function seaMod(f: Faction, link: i32): f64 {
+  if (link == 2) return Math.min(1.0, 0.8 + <f64>f.tech[TECH_NAVY] * 0.06);
+  if (link == 3) return Math.min(1.0, 0.68 + <f64>f.tech[TECH_NAVY] * 0.08);
+  return 1.0;
+}
+
 export function adjacent(from: i32, to: i32): i32 {
   if (from == to || from < 0 || to < 0 || from >= REAL_TOWN_COUNT || to >= REAL_TOWN_COUNT) return 0;
   for (let k = game.neighborStart[from]; k < game.neighborStart[from + 1]; k++) {
@@ -358,6 +398,10 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
     f.moraleBase = 60;
     f.support = 62.0;
     f.personality = (p * 7 + <i32>(seed % 11)) % 5;
+    // 気質から体制を決める（好戦的→ファシズム、慎重・義理堅い→君主制、商人→民主、野心家→共産）。プレイヤーは民主主義で始まる
+    f.ideology = p == game.player ? IDEO_DEMOCRACY
+      : f.personality == 0 ? IDEO_FASCISM : f.personality == 4 ? IDEO_COMMUNISM : f.personality == 2 ? IDEO_DEMOCRACY : IDEO_MONARCHY;
+    f.tech = [0, 0, 0, 0];
     f.alive = 1;
     f.gained = 0;
   }
@@ -520,7 +564,7 @@ export function estimate(from: i32, to: i32, troops: i32): string {
   if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length) return "{\"ok\":0}";
   let a = town(from);
   let b = town(to);
-  let link = adjacent(from, to);
+  let link = reach(from, to);
   let f = faction(a.owner);
   let df = faction(b.owner);
   let sent = clampI(troops, 0, a.troops);
@@ -528,10 +572,10 @@ export function estimate(from: i32, to: i32, troops: i32): string {
   let eratio = need <= 0 ? 1.0 : clamp(<f64>f.equip / need, 0.0, 1.0);
   let atk = <f64>sent * moraleFactor(f.morale) * (1.0 + <f64>brandLevel(f.id, 5) * 0.01)
     * (f.momentum == 1 ? 1.1 : 1.0) * terrainPenalty(from, to, season())
-    * (link == 2 ? 0.8 : 1.0) * (0.6 + 0.4 * eratio) * airFactor(f, sent);
+    * seaMod(f, link) * (0.6 + 0.4 * eratio) * airFactor(f, sent) * attackMod(f);
   let def = <f64>b.troops * (1.0 + <f64>b.castle * 0.25) * moraleFactor(b.morale)
     * (b.fortify > 0 ? 1.0 + <f64>b.fortify * 0.25 : 1.0)
-    * (b.supplyCut == 1 ? 0.85 : 1.0) * airFactor(df, b.troops);
+    * (b.supplyCut == 1 ? 0.85 : 1.0) * airFactor(df, b.troops) * defenseMod(df);
   let odds = clamp(atk / (atk + def + 1.0), 0.02, 0.98);
   let label = "不利";
   if (odds >= 0.8) label = "ほぼ確実";
@@ -661,6 +705,30 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
       message(true, "航空技術を段階" + target.toString() + "へ更新した。");
       break;
     }
+    case 18: {
+      // 研究：a=系統(0歩兵 1要塞 2海軍 3産業)
+      let branch = clampI(a, 0, 3);
+      let level = f.tech[branch];
+      if (level >= TECH_MAX) { message(false, "この系統は研究し尽くした。"); break; }
+      let cost = <f64>(40 * (level + 1));
+      if (!pay(f, cost)) { message(false, "予算が足りない（要 " + f1(cost) + "）。"); break; }
+      f.tech[branch] = level + 1;
+      spend(game.player);
+      message(true, techName(branch) + "の研究が第" + (level + 1).toString() + "段階に達した。");
+      break;
+    }
+    case 19: {
+      // 政体の転換：a=イデオロギー
+      let next = clampI(a, 0, 3);
+      if (next == f.ideology) { message(false, "すでにその体制だ。"); break; }
+      if (!pay(f, 60.0)) { message(false, "予算が足りない（要 60）。"); break; }
+      f.ideology = next;
+      f.morale = clampI(f.morale - 10, 5, 100);
+      f.chaos = clampI(f.chaos + 1, 0, 6);
+      spend(game.player);
+      message(true, "体制を「" + ideologyName(next) + "」へ転換した。混乱で士気が下がった。");
+      break;
+    }
     default:
       message(false, "不明な命令。");
   }
@@ -668,6 +736,20 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
   game.apMax = apFor(playerFaction());
   game.rank = ranking();
   return snapshot();
+}
+
+function techName(branch: i32): string {
+  if (branch == TECH_INFANTRY) return "歩兵装備";
+  if (branch == TECH_FORT) return "要塞";
+  if (branch == TECH_NAVY) return "海軍";
+  return "産業";
+}
+
+function ideologyName(id: i32): string {
+  if (id == IDEO_MONARCHY) return "君主制";
+  if (id == IDEO_FASCISM) return "ファシズム";
+  if (id == IDEO_COMMUNISM) return "共産主義";
+  return "民主主義";
 }
 
 function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
@@ -699,7 +781,7 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
     if (t.castle >= 3) isMax = true;
     else t.castle = clampI(t.castle + mult, 0, 3);
   } else if (kind == 5) {
-    let n = clampI(<i32>(t.pop * 1.2), 300, 6000) * mult;
+    let n = <i32>(<f64>(clampI(<i32>(t.pop * 1.2), 300, 6000) * mult) * (f.ideology == IDEO_COMMUNISM ? 1.25 : 1.0));
     cost = 8.0 * <f64>mult;
     eq = mult * 2;
     name = "徴兵";
@@ -716,7 +798,7 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
     message(true, t.name + "で" + f1(<f64>n) + "兵を徴兵した。民心が下がった。");
     return;
   } else if (kind == 6) {
-    let n = 4000 * mult;
+    let n = <i32>(<f64>(4000 * mult) * (f.ideology == IDEO_COMMUNISM ? 1.25 : 1.0));
     cost = 50.0 * <f64>mult;
     food = 60 * mult;
     name = "募兵";
@@ -800,8 +882,8 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   let a = town(from);
   let b = town(to);
   if (a.owner != fid || b.owner == fid) { message(false, "出陣できない町だ。"); return false; }
-  let link = adjacent(from, to);
-  if (link == 0) { message(false, "隣り合っていない。"); return false; }
+  let link = reach(from, to);
+  if (link == 0) { message(false, "隣り合っておらず、港からの上陸もできない。"); return false; }
   if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) {
     message(false, "約束があるので攻められない。");
     return false;
@@ -816,9 +898,14 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
     if (season() == 3 && rndF() < 0.2) eta = 1;
     if (f.ships < ships) { message(false, "船が足りない。"); return false; }
     f.ships -= ships;
+  } else if (link == 3) {
+    // 上陸作戦：船1隻。海軍研究2段階までは到着が1か月遅れる
+    if (f.ships < 1) { message(false, "上陸には船が要る。港で造船しよう。"); return false; }
+    f.ships -= 1;
+    eta = f.tech[TECH_NAVY] >= 2 ? 0 : 1;
   }
   a.troops -= sent;
-  queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : 0);
+  queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : link == 3 ? 2 : 0);
   spend(fid);
   let est = estimate(from, to, sent);
   let odds = "?";
@@ -1030,13 +1117,13 @@ function resolveBattles(): string {
     f.air -= airSpent;
     let atk = <f64>sent * moraleFactor(f.morale) * (1.0 + <f64>brandLevel(f.id, 5) * 0.01)
       * (f.momentum == 1 ? 1.1 : 1.0) * terrainPenalty(from.pref, to.pref, season())
-      * (o.sea == 1 ? 0.8 : 1.0) * (0.6 + 0.4 * eratio) * airFactor(f, sent)
+      * seaMod(f, o.sea == 2 ? 3 : o.sea == 1 ? 2 : 1) * (0.6 + 0.4 * eratio) * airFactor(f, sent) * attackMod(f)
       * (0.92 + rndF() * 0.16);
     let fort = to.fortify > 0 ? 1.0 + <f64>to.fortify * 0.25 : 1.0;
     let def = <f64>to.troops * (1.0 + <f64>to.castle * 0.25) * moraleFactor(to.morale)
-      * fort * (to.supplyCut == 1 ? 0.85 : 1.0) * airFactor(defFaction, to.troops)
+      * fort * (to.supplyCut == 1 ? 0.85 : 1.0) * airFactor(defFaction, to.troops) * defenseMod(defFaction)
       * (0.92 + rndF() * 0.16);
-    if (o.sea == 1 && rndF() < 0.12) {
+    if (o.sea >= 1 && rndF() < 0.12) {
       let lost = <i32>(<f64>sent * 0.35);
       sent -= lost;
       atk *= 0.6;
@@ -1174,12 +1261,14 @@ function economyTurn(): void {
     } else {
       f.food -= <i32>foodNeed;
     }
+    income *= (1.0 + <f64>f.tech[TECH_INDUSTRY] * 0.06)
+      * (f.ideology == IDEO_DEMOCRACY ? 1.05 : f.ideology == IDEO_COMMUNISM ? 0.95 : 1.0);
     f.budget += income - salary;
     equipGain *= 1.0 + <f64>brandLevel(fid, 7) * 0.1;
     f.equip += <i32>equipGain;
     f.air += <i32>airGain;
     if (f.chaos > 0) f.chaos--;
-    f.moraleBase = 60 + brandLevel(fid, 5) * 3;
+    f.moraleBase = 60 + brandLevel(fid, 5) * 3 + (f.ideology == IDEO_MONARCHY ? 5 : 0);
     f.morale = clampI(f.morale + (f.moraleBase - f.morale) / 8 + (f.momentum == 1 ? 1 : 0), 5, 100);
     let gained = f.captured - f.lost;
     if (gained > 0) {
@@ -1219,6 +1308,10 @@ function updateSupport(): void {
   if (game.difficulty == 0) val += 5.0;
   if (game.difficulty == 2) val -= 3.0;
   if (f.chaos > 0) val -= 8.0;
+  // 民主主義は支持を得やすく、ファシズムと共産主義は失いやすい
+  if (f.ideology == IDEO_DEMOCRACY) val += 4.0;
+  else if (f.ideology == IDEO_FASCISM) val -= 4.0;
+  else if (f.ideology == IDEO_COMMUNISM) val -= 2.0;
   f.support = clamp(val, 0.0, 100.0);
 }
 
@@ -1283,6 +1376,14 @@ function cpuTurn(): void {
       } else if (f.budget > 100 && tw.industry < 4) {
         f.budget -= 22.0;
         tw.industry++;
+      }
+    }
+    // 余裕があれば研究する（乱数を使わず、手番と勢力番号で決める）
+    if (f.budget > 160 && (game.turn + fid) % 6 == 0) {
+      let branch = (game.turn / 6 + fid) % 4;
+      if (f.tech[branch] < TECH_MAX) {
+        f.budget -= <f64>(40 * (f.tech[branch] + 1));
+        f.tech[branch]++;
       }
     }
     if (game.turn >= 12 && game.turn % 9 == 0 && rndF() < 0.22 && f.alive == 1) {
@@ -1421,6 +1522,8 @@ export function snapshot(): string {
   sfield = field(sfield, "chaos", pf.chaos.toString(), true);
   sfield = field(sfield, "towns", pf.towns.toString(), true);
   sfield = field(sfield, "pop", f1(pf.pop), true);
+  sfield = field(sfield, "ideology", pf.ideology.toString(), true);
+  sfield = field(sfield, "tech", "[" + pf.tech.join(",") + "]", true);
   sfield += "}";
   s += sfield;
 
@@ -1493,6 +1596,8 @@ export function snapshot(): string {
     o = field(o, "gained", f.gained.toString(), true);
     o = field(o, "lost", f.lost.toString(), true);
     o = field(o, "captured", f.captured.toString(), true);
+    o = field(o, "ideology", f.ideology.toString(), true);
+    o = field(o, "tech", "[" + f.tech.join(",") + "]", true);
     o += "}";
     fs.push(o);
   }

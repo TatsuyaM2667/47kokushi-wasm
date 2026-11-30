@@ -51,6 +51,8 @@ export interface FactionView {
   gained: number;
   lost: number;
   captured: number;
+  ideology: number;
+  tech: number[];
 }
 
 export interface NewsView {
@@ -109,6 +111,8 @@ export interface Snapshot {
     chaos: number;
     towns: number;
     pop: number;
+    ideology: number;
+    tech: number[];
   };
   towns: TownView[];
   prefs: PrefView[];

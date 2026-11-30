@@ -128,3 +128,32 @@ test("10年分を回しても壊れない", async () => {
   assert.ok(s.turn > 0);
   assert.ok(s.news.length > 0);
 });
+
+test("船があれば港から隣接していない海岸の町へ上陸できる", async () => {
+  const { call, ex } = await createEngine();
+  const s = call("boot", 11, 13, 1, 1);
+  const port = s.towns.find((t) => t.o === 13 && t.po === 1);
+  // 東京の港から、隣り合っていない他県の海岸の町を探す
+  const target = s.towns.find((t) => t.o !== 13 && ex.adj(port.id, t.id) === 0 && ex.reachable(port.id, t.id) === 3);
+  assert.ok(port && target, "港と上陸先がある");
+  assert.equal(ex.reachable(port.id, s.towns.find((t) => t.n === "長野市").id), 0, "内陸には上陸できない");
+  const after = call("cmd", 8, port.id, target.id, 1000);
+  assert.equal(after.ok, s.self.ships > 0 ? 1 : 0);
+  if (after.ok) {
+    assert.equal(after.self.ships, s.self.ships - 1);
+    assert.equal(after.orders.at(-1).sea, 2);
+  }
+});
+
+test("研究で段階が上がり、体制を転換できる", async () => {
+  const { call } = await createEngine();
+  const s = call("boot", 5, 13, 1, 1);
+  assert.deepEqual(s.self.tech, [0, 0, 0, 0]);
+  assert.equal(s.self.ideology, 0);
+  const r = call("cmd", 18, 0, 0, 0);
+  assert.equal(r.self.tech[0], 1);
+  assert.ok(r.self.budget < s.self.budget);
+  const i = call("cmd", 19, 2, 0, 0);
+  assert.equal(i.self.ideology, 2);
+  assert.ok(s.factions.every((f) => f.ideology >= 0 && f.ideology <= 3));
+});

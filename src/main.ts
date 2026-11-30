@@ -112,6 +112,7 @@ const LEFT_TABS = [
   { id: "diplo", label: "外交" },
   { id: "talent", label: "人材" },
   { id: "brand", label: "名産" },
+  { id: "research", label: "研究" },
   { id: "flag", label: "県旗" },
   { id: "menu", label: "記録" },
 ];
@@ -168,6 +169,32 @@ function treatyNames(a: number, b: number): string {
   if (t & 4) names.push("交易");
   return names.join("・") || "なし";
 }
+
+const reachCache = new Map<number, number>();
+/** 攻め込める経路：0=不可 1=陸 2=航路 3=上陸（港から海岸の町へ） */
+function reachTown(a: TownView, b: TownView): number {
+  const key = a.id * 4096 + b.id;
+  let value = reachCache.get(key);
+  if (value === undefined) {
+    value = engine.reachable(a.id, b.id);
+    reachCache.set(key, value);
+  }
+  return value;
+}
+const ROUTE_NAMES = ["", "", "航路", "上陸"];
+
+const IDEOLOGIES = [
+  { name: "民主主義", color: "#4f86b8", note: "収入+5%・支持+4" },
+  { name: "君主制", color: "#b8954c", note: "士気の基準+5・守り+5%" },
+  { name: "ファシズム", color: "#3b3b3b", note: "攻め+10%・支持-4" },
+  { name: "共産主義", color: "#a32a1f", note: "徴兵・募兵+25%・収入-5%" },
+];
+const TECHS = [
+  { name: "歩兵装備", note: "攻め +8%/段階" },
+  { name: "要塞", note: "守り +8%/段階" },
+  { name: "海軍", note: "渡海・上陸の不利を軽減。第2段階で上陸が即時に" },
+  { name: "産業", note: "収入 +6%/段階" },
+];
 
 const adjacencyCache = new Map<number, number>();
 function adjacentTown(a: TownView, b: TownView): boolean {
@@ -347,7 +374,7 @@ function renderTopbar(flag: string | null, color: string, name: string, sub: str
 
 function renderHud(): void {
   const self = snap.self;
-  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${DIFFICULTY_LONG[snap.difficulty]}・${LENGTH_NAMES[snap.length]}`, [
+  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${IDEOLOGIES[self.ideology]?.name ?? ""}・${DIFFICULTY_LONG[snap.difficulty]}`, [
     { icon: "gold", label: "予算", value: NUM(self.budget) },
     { icon: "food", label: "兵糧", value: NUM(self.food), cls: self.food < 200 ? "warn" : "" },
     { icon: "rifle", label: "装備", value: NUM(self.equip) },
@@ -434,7 +461,7 @@ function renderDiplomacyPanel(): string {
     seen.add(target.o);
     const f = factionById(target.o);
     const rel = relationAt(snap.player, target.o);
-    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(f.name)}</td><td>${PERSONALITY_NAMES[f.personality]}</td>
+    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(f.name)}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
       <td class="num ${rel >= 0 ? "good" : "warn"}">${rel > 0 ? "+" : ""}${rel}</td><td>${treatyNames(snap.player, target.o)}</td>
       <td class="actions"><button class="small" data-action="diplo" data-target="${target.o}" data-type="0">同盟</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="1">停戦</button>
@@ -485,6 +512,26 @@ function renderMenuPanel(): string {
       <p>4年ごとの知事選で支持が50%を切ると落選。すべての町を取れば天下統一。</p></div>`;
 }
 
+function renderResearchPanel(): string {
+  const self = snap.self;
+  const ideo = IDEOLOGIES[self.ideology] ?? IDEOLOGIES[0];
+  const pip = (level: number, max: number): string => `<span class="pips">${"◆".repeat(level)}${"◇".repeat(max - level)}</span>`;
+  const rows = TECHS.map((t, i) => {
+    const level = self.tech[i] ?? 0;
+    return `<div class="tech-row"><div><b>${t.name}</b>${pip(level, 3)}<small>${t.note}</small></div>
+      ${level < 3 ? `<button class="small" data-action="cmd" data-kind="18" data-a="${i}" data-b="0">研究<small>${40 * (level + 1)}</small></button>` : "<span class='hint'>完了</span>"}</div>`;
+  }).join("");
+  const air = `<div class="tech-row"><div><b>航空</b>${pip(self.airTech, 3)}<small>航空力 +5%/段階</small></div>
+    ${self.airTech < 3 ? `<button class="small" data-action="cmd" data-kind="17" data-a="${self.airTech + 1}" data-b="0">研究<small>${(self.airTech + 1) * 45}</small></button>` : "<span class='hint'>完了</span>"}</div>`;
+  const ideologies = IDEOLOGIES.map((d, i) => `<button class="ideology${i === self.ideology ? " selected" : ""}" data-action="cmd" data-kind="19" data-a="${i}" data-b="0"${i === self.ideology ? " disabled" : ""}>
+    <i style="background:${d.color}"></i><b>${d.name}</b><small>${d.note}</small></button>`).join("");
+  return `<div class="panel-section"><h3>研究<small>行動力1</small></h3><div class="tech-tree">${rows}${air}</div></div>
+    <div class="panel-section"><h3>体制<small>転換 予算60・行動力1</small></h3>
+      <p class="current-ideology"><i style="background:${ideo.color}"></i>現在：<b>${ideo.name}</b></p>
+      <div class="ideology-grid">${ideologies}</div>
+      <p class="hint">転換すると士気が下がり、しばらく混乱する。</p></div>`;
+}
+
 function renderFlagPanel(): string {
   const profile = prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref);
   const options = PREF_NAMES.map((_, i) => `<option value="${i + 1}"${i + 1 === selectedPref ? " selected" : ""}>${html(prefLabel(i + 1))}</option>`).join("");
@@ -507,7 +554,7 @@ function renderLeft(): void {
   $("#leftTabs").innerHTML = LEFT_TABS.map((tab) => `<button class="${tab.id === leftTab ? "selected" : ""}" data-action="leftTab" data-tab="${tab.id}">${tab.label}</button>`).join("");
   const renderers: Record<string, () => string> = {
     news: renderNewsPanel, report: renderReportPanel, rank: renderRankPanel, diplo: renderDiplomacyPanel,
-    talent: renderTalentPanel, brand: renderBrandPanel, flag: renderFlagPanel, menu: renderMenuPanel,
+    talent: renderTalentPanel, brand: renderBrandPanel, research: renderResearchPanel, flag: renderFlagPanel, menu: renderMenuPanel,
   };
   $("#leftPanel").innerHTML = (renderers[leftTab] ?? renderNewsPanel)();
 }
@@ -524,9 +571,10 @@ function prepareAttack(): void {
     attackTroops = 0;
     return;
   }
-  const candidates = snap.towns.filter((t) => t.o === snap.player && adjacentTown(t, target));
+  const candidates = snap.towns.filter((t) => t.o === snap.player && reachTown(t, target) > 0);
   if (!candidates.some((t) => t.id === attackFrom)) {
-    candidates.sort((a, b) => b.tr - a.tr);
+    // 陸続きを優先し、その中で兵の多い町
+    candidates.sort((a, b) => Number(reachTown(a, target) === 3) - Number(reachTown(b, target) === 3) || b.tr - a.tr);
     attackFrom = candidates[0]?.id ?? -1;
   }
   const from = townById(attackFrom);
@@ -586,18 +634,25 @@ function renderRight(): void {
             : `<button class="cmd" disabled>航空技術 最高<small>T3</small></button>`}
         </div></div>`;
   } else {
-    const sources = snap.towns.filter((s) => s.o === snap.player && adjacentTown(s, t));
-    const options = sources.map((s) => `<option value="${s.id}"${s.id === attackFrom ? " selected" : ""}>${html(s.n)}（${NUM(s.tr)}兵）</option>`).join("");
+    const sources = snap.towns.filter((s) => s.o === snap.player && reachTown(s, t) > 0)
+      .sort((a, b) => Number(reachTown(a, t) === 3) - Number(reachTown(b, t) === 3) || b.tr - a.tr);
+    const options = sources.map((s) => {
+      const route = ROUTE_NAMES[reachTown(s, t)];
+      return `<option value="${s.id}"${s.id === attackFrom ? " selected" : ""}>${route ? `【${route}】` : ""}${html(s.n)}（${NUM(s.tr)}兵）</option>`;
+    }).join("");
+    const fromTown = townById(attackFrom);
+    const landing = fromTown && reachTown(fromTown, t) === 3;
     const max = townById(attackFrom)?.tr ?? 0;
     commands = `<div class="panel-section"><h3>出陣<small>行動力1</small></h3>
       ${sources.length
         ? `<label class="field">出撃元<select id="fromTown">${options}</select></label>
           <div class="row"><span>兵</span><input id="troopsRange" class="grow" type="range" min="100" max="${Math.max(100, max)}" step="100" value="${Math.min(attackTroops, Math.max(100, max))}" />
           <b id="troopsValue">${NUM(attackTroops)}</b></div>
+          ${landing ? `<p class="hint">${icon("ship")}上陸作戦：船1隻を使い、海軍研究が2段階未満なら翌月に上陸する。攻めは割り引かれる。</p>` : ""}
           <div id="estimateBox">${renderEstimate()}</div>
           <div class="row"><button class="primary grow" data-action="attack">${icon("sword")}出陣する</button>
           <button data-action="scout" data-target="${t.o}">物見</button></div>`
-        : "<p>この町へ出陣できる自領の町がない。</p>"}
+        : `<p>この町へ出陣できる自領の町がない。</p>${snap.self.ships === 0 ? "<p class='hint'>海岸の町なら、港で造船すれば上陸作戦で攻め込める。</p>" : ""}`}
     </div>`;
   }
   const list = townsByPref.get(t.p) ?? [];
@@ -918,6 +973,7 @@ async function startJapan(seed: number): Promise<void> {
     snap = engine.boot(seed, selectedPref, selectedDifficulty, selectedLength);
     selectedTown = snap.prefs[selectedPref - 1].cap;
     adjacencyCache.clear();
+    reachCache.clear();
   });
   war.focusTown(selectedTown);
 }
