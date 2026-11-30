@@ -204,3 +204,16 @@ test("兵は自領のどの町へも移せる", async () => {
   assert.equal(after.towns[b.id].tr, b.tr + 500);
   assert.equal(after.towns[a.id].tr, a.tr - 500);
 });
+
+test("首都を何度も落とされた勢力は無条件降伏し、全土が占領される（保護国は無い）", async () => {
+  const { call } = await createEngine();
+  let s = call("boot", 5, 13, 1, 3);
+  const surrenders = [];
+  for (let i = 0; i < 240 && s.result === 0; i++) {
+    s = call("nextMonth");
+    for (const n of s.news) if (/無条件降伏/.test(n.text ?? n) && !surrenders.includes(n.text ?? n)) surrenders.push(n.text ?? n);
+  }
+  assert.ok(surrenders.length > 0, "20年で一度も降伏が起きない");
+  assert.ok(s.factions.every((f) => !("vassal" in f)));
+  assert.ok(!s.news.some((n) => /保護国/.test(n.text ?? n)));
+});

@@ -1952,12 +1952,12 @@ export class War3D {
     const sites = this.cities.length
       ? this.cities.map(([lon, lat, pop], i) => ({ id: 100000 + i, lon, lat, pop }))
       : snap.towns;
-    // ビルは街の模型なので、引いた視点でも部隊ほどは大きくしない
-    const bsize = this.unitBase * Math.min(this.unitScale, 2.2);
+    // ビル・名所はジオラマの一部なので、ズームしても実寸のまま（引くと小さく見える）
+    const bsize = this.unitBase;
     for (const town of sites) {
       const pop = town.pop ?? 5;
       const cap = capitals.has(town.id);
-      const n = Math.min(cap ? 14 : 9, Math.max(1, Math.round(pop / 4) + (cap ? 4 : 0)));
+      const n = Math.min(cap ? 8 : 5, Math.max(1, Math.round(pop / 8) + (cap ? 3 : 0)));
       const x0 = px(town.lon), z0 = pz(town.lat);
       const ruined = this.burning.has(town.id);
       for (let i = 0; i < n; i++) {
@@ -1979,32 +1979,33 @@ export class War3D {
     }
     for (const l of this.landmarks) {
       l.mesh.position.set(l.x, groundY(l.x, l.z), l.z);
-      l.mesh.scale.setScalar(size * 2.6 * l.scale);
+      l.mesh.scale.setScalar(bsize * 2.6 * l.scale);
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     for (const s of this.sites) {
       s.items.forEach(([x, z], i) => {
         q.setFromEuler(new THREE.Euler(0, hash(i * 3 + x) * Math.PI * 2, 0));
-        s.mesh.setMatrixAt(i, m4.compose(v.set(x, groundY(x, z), z), q, sc.setScalar(size * 1.2)));
+        s.mesh.setMatrixAt(i, m4.compose(v.set(x, groundY(x, z), z), q, sc.setScalar(bsize * 1.2)));
       });
       s.mesh.instanceMatrix.needsUpdate = true;
     }
-    // 全都市に旗。首都はひときわ大きく
+    // 全都市に旗。首都はひときわ大きく。引いても大きくなりすぎないよう上限を付ける
+    const fsize = this.unitBase * Math.min(this.unitScale, 1.8);
     let flags = 0;
     for (const town of snap.towns) {
       if (flags >= FLAG_CAP) break;
       const big = capitals.has(town.id);
       const fs = big ? 1.05 : 0.42;
-      const x = px(town.lon) + size * (big ? -2 : 0.9), z = pz(town.lat);
+      const x = px(town.lon) + fsize * (big ? -2 : 0.9), z = pz(town.lat);
       const gz = groundY(x, z);
       const pole = this.poles.push(x, gz, z, 0, 1, "#ffffff", 0);
       if (pole >= 0) {
         this.poles.mesh.setMatrixAt(pole, new THREE.Matrix4().compose(
-          new THREE.Vector3(x, gz, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.05 * fs * 1.4, size * 3.4 * fs, size * 0.05 * fs * 1.4),
+          new THREE.Vector3(x, gz, z), new THREE.Quaternion(), new THREE.Vector3(fsize * 0.05 * fs * 1.4, fsize * 3.4 * fs, fsize * 0.05 * fs * 1.4),
         ));
       }
       this.flags.setMatrixAt(flags, new THREE.Matrix4().compose(
-        new THREE.Vector3(x, gz + size * 2.95 * fs, z), new THREE.Quaternion(), new THREE.Vector3(size * fs, size * fs, size * fs),
+        new THREE.Vector3(x, gz + fsize * 2.95 * fs, z), new THREE.Quaternion(), new THREE.Vector3(fsize * fs, fsize * fs, fsize * fs),
       ));
       const cell = town.o % (ATLAS_GRID * ATLAS_GRID);
       this.flagCells.setXY(flags, (cell % ATLAS_GRID) / ATLAS_GRID, 1 - (Math.floor(cell / ATLAS_GRID) + 1) / ATLAS_GRID);
@@ -2018,8 +2019,8 @@ export class War3D {
     const sel = snap.towns[this.selectedTown];
     this.bigFlag.visible = !!sel;
     if (sel) {
-      this.bigFlag.position.set(px(sel.lon) + size * 1.2, groundY(px(sel.lon), pz(sel.lat)) + size * 3.2, pz(sel.lat));
-      this.bigFlag.scale.setScalar(size * 1.3);
+      this.bigFlag.position.set(px(sel.lon) + fsize * 1.2, groundY(px(sel.lon), pz(sel.lat)) + fsize * 3.2, pz(sel.lat));
+      this.bigFlag.scale.setScalar(fsize * 1.3);
     }
   }
 
@@ -2305,7 +2306,7 @@ export class War3D {
   private animateBurning(): void {
     if (!this.burning.size || !this.snap) return;
     const t = this.time.value;
-    const size = this.unitBase * this.unitScale;
+    const size = this.unitBase * Math.min(this.unitScale, 1.5);
     let n = 0;
     for (const [id, until] of this.burning) {
       if (t > until) {
@@ -2313,17 +2314,18 @@ export class War3D {
         this.layoutScale = 0; // 崩れた首都の建物を元に戻す
         continue;
       }
-      if (n++ > 40 || Math.random() > 0.5) continue;
+      if (n++ > 12 || Math.random() > 0.25) continue;
       const town = this.snap.towns[id];
       if (!town) continue;
-      const x = px(town.lon) + (Math.random() - 0.5) * size * 3, z = pz(town.lat) + (Math.random() - 0.5) * size * 3;
-      this.fire.emit(x, groundY(x, z) + size * 0.3, z, 0, size * 1.2, 0, size * (0.8 + Math.random()), 0.6, 0.8, 1, 0.6, 0.2, 0.6, 0.1, 0.02);
-      const g = 0.08 + Math.random() * 0.06;
-      this.smoke.emit(x, groundY(x, z) + size, z, size * 0.4, size * 2.5, 0, size * 1.8, 3.2, 2.5, g, g, g, g * 1.4, g * 1.4, g * 1.4);
+      const x = px(town.lon) + (Math.random() - 0.5) * size * 2, z = pz(town.lat) + (Math.random() - 0.5) * size * 2;
+      this.fire.emit(x, groundY(x, z) + size * 0.2, z, 0, size * 0.8, 0, size * (0.4 + Math.random() * 0.4), 0.5, 0.6, 1, 0.6, 0.2, 0.6, 0.1, 0.02);
+      // 煙は細く短く、薄い灰色にして地図を隠さない
+      const g = 0.3 + Math.random() * 0.1;
+      this.smoke.emit(x, groundY(x, z) + size * 0.6, z, size * 0.15, size * 1.2, 0, size * 0.7, 1.6, 1.4, g, g, g, g * 1.5, g * 1.5, g * 1.5);
     }
   }
 
-  private ignite(townId: number, seconds = 30): void {
+  private ignite(townId: number, seconds = 15): void {
     this.burning.set(townId, this.time.value + seconds);
     this.layoutScale = 0;
   }

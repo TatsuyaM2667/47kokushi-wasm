@@ -51,7 +51,6 @@ export interface FactionView {
   towns: number;
   momentum: number;
   chaos: number;
-  vassal: number;
   gained: number;
   lost: number;
   captured: number;

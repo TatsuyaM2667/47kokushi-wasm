@@ -330,7 +330,14 @@ export class EuropeGame {
     const defenderLoss = Math.floor(target.troops * (0.28 + odds * 0.28));
     if (win) {
       const survivors = Math.max(120, Math.floor(troops - attackerLoss - target.troops * 0.34));
+      const loser = target.owner;
       target.owner = from.owner;
+      // 本国（首都）を落とされた国は無条件降伏し、残る占領地もすべて明け渡す（プレイヤーは除く）
+      if (target.id === loser && loser !== this.requireState().player) {
+        const rest = this.owned(loser);
+        for (const nation of rest) nation.owner = from.owner;
+        this.log(`${this.nameOf(loser)}が${this.nameOf(from.owner)}に無条件降伏した。${rest.length ? `${rest.length}地域も明け渡す。` : ""}`);
+      }
       target.troops = survivors;
       target.stability = clamp(target.stability - 12, 12, 90);
       from.troops -= troops;

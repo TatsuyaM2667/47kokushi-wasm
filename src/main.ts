@@ -554,7 +554,7 @@ function renderDiplomacyPanel(): string {
     seen.add(target.o);
     const f = factionById(target.o);
     const rel = relationAt(snap.player, target.o);
-    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}${f.vassal ? `・${html(prefLabel(f.vassal))}の保護国` : ""}</small></td>
+    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
       <td class="num ${rel >= 0 ? "good" : "warn"}">${rel > 0 ? "+" : ""}${rel}</td><td>${treatyNames(snap.player, target.o)}</td>
       <td class="actions"><button class="small" data-action="diplo" data-target="${target.o}" data-type="0">同盟</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="1">停戦</button>

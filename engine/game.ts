@@ -71,7 +71,6 @@ export class Faction {
   towns: i32 = 0;
   pop: f64 = 0;
   gained: i32 = 0;
-  vassalOf: i32 = 0;
   captured: i32 = 0;
   lost: i32 = 0;
   tech: i32[] = [0, 0, 0, 0];
@@ -80,6 +79,8 @@ export class Faction {
   warTarget: i32 = 0;
   /** 首都を落とした勢力（降伏の相手） */
   capitalTakenBy: i32 = 0;
+  /** 首都を落とされた回数 */
+  capitalFalls: i32 = 0;
 }
 
 export class Order {
@@ -914,10 +915,6 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
     message(false, "約束があるので攻められない。");
     return false;
   }
-  if (faction(b.owner).vassalOf == fid || f.vassalOf == b.owner) {
-    message(false, "保護国とその宗主国は互いに攻められない。");
-    return false;
-  }
   let sent = clampI(troops, 100, a.troops);
   if (sent < 100) { message(false, "兵が足りない。"); return false; }
   let eta = 0;
@@ -1096,32 +1093,27 @@ function secedeAfterCapitalFall(fid: i32): void {
   if (names.length > 0) addNews(4, faction(fid).name + "の首都陥落で" + names.join("・") + "などが離反した。");
 }
 
-/** 降伏：首都を落とされ、領土が開戦時の35%を切った勢力は、首都を落とした勢力の保護国になり、接する町を割譲する */
+/** 無条件降伏：首都を3回（領土が開戦時の半分以下なら2回）落とされた勢力は、最後に首都を落とした勢力に全土を明け渡す */
 function surrenders(): void {
   for (let fid = 1; fid <= PREF_COUNT; fid++) {
     let f = faction(fid);
     let captor = f.capitalTakenBy;
     f.capitalTakenBy = 0;
-    if (captor == 0 || fid == game.player || f.alive == 0 || f.vassalOf != 0 || f.towns == 0) continue;
-    if (faction(captor).alive == 0) continue;
+    if (captor == 0 || fid == game.player || f.alive == 0 || f.towns == 0 || faction(captor).alive == 0) continue;
     let initial = 0;
     for (let i = 0; i < game.towns.length; i++) if (game.towns[i].initialOwner == fid) initial++;
-    if (<f64>f.towns > <f64>initial * 0.35) continue;
-    let ceded: string[] = [];
-    let cededCount = 0;
+    if (f.capitalFalls < 2 || (f.capitalFalls < 3 && f.towns * 2 > initial)) continue;
+    let count = 0;
     for (let i = 0; i < game.towns.length; i++) {
       let t = game.towns[i];
-      if (t.owner != fid || t.capitalTown == 1) continue;
-      let touches = false;
-      for (let k = game.neighborStart[i]; k < game.neighborStart[i + 1]; k++) if (game.towns[game.neighborTo[k]].owner == captor) touches = true;
-      if (!touches) continue;
+      if (t.owner != fid) continue;
       t.owner = captor;
-      cededCount++;
-      if (ceded.length < 3) ceded.push(t.name);
+      t.capitalTown = 0;
+      t.morale = <i32>Math.min(<f64>t.morale, 45.0);
+      count++;
     }
-    f.vassalOf = captor;
-    addNews(4, f.name + "が" + faction(captor).name + "に降伏し、保護国となった。"
-      + (cededCount > 0 ? ceded.join("・") + "など" + cededCount.toString() + "町を割譲。" : ""));
+    f.capitalTown = -1;
+    addNews(4, f.name + "が" + faction(captor).name + "に無条件降伏した。" + count.toString() + "町すべてが占領下に入る。");
   }
 }
 
@@ -1224,6 +1216,7 @@ function resolveBattles(): string {
       addNews(2, f.name + "が" + to.name + "を占領した！（" + f1(atk) + "対" + f1(def) + "）");
       if (to.capitalTown == 1 && oldf.capitalTown == to.id) {
         oldf.capitalTakenBy = o.owner;
+        oldf.capitalFalls++;
         relocateCapital(oldOwner, to.id);
         secedeAfterCapitalFall(oldOwner);
       }
@@ -1431,7 +1424,6 @@ function cpuTurn(): void {
         let b = game.towns[j];
         if (b.owner == fid || game.neighborKind[k] == 0) continue;
         if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) continue;
-        if (faction(b.owner).vassalOf == fid || f.vassalOf == b.owner) continue;
         if (game.turn < 18 && b.owner == game.player) continue;
         let sent = <i32>(<f64>tw.troops * 0.75);
         if (sent < 800) continue;
@@ -1543,7 +1535,7 @@ function chooseWarTarget(fid: i32, front: i32[], totals: Int32Array): void {
     for (let k = game.neighborStart[i]; k < game.neighborStart[i + 1]; k++) {
       let o = game.towns[game.neighborTo[k]].owner;
       if (o == fid || o < 1 || faction(o).alive == 0) continue;
-      if (hasTreaty(fid, o, 1) || hasTreaty(fid, o, 2) || faction(o).vassalOf == fid || f.vassalOf == o) continue;
+      if (hasTreaty(fid, o, 1) || hasTreaty(fid, o, 2)) continue;
       let ratio = <f64>totals[o] / mine;
       if (o == f.warTarget) currentRatio = ratio;
       if (ratio < bestRatio) { bestRatio = ratio; best = o; }
@@ -1624,11 +1616,7 @@ function checkEvents(): void {
   }
   let pf = playerFaction();
   let ownedAll = true;
-  // 自分の保護国の町は自分の天下に数える
-  for (let i = 0; i < game.towns.length; i++) {
-    let o = game.towns[i].owner;
-    if (o != game.player && faction(o).vassalOf != game.player) ownedAll = false;
-  }
+  for (let i = 0; i < game.towns.length; i++) if (game.towns[i].owner != game.player) ownedAll = false;
   if (ownedAll) {
     game.result = 1;
     addNews(4, "天下統一！ 47県を一つにまとめた。");
@@ -1794,7 +1782,6 @@ export function snapshot(): string {
     o = field(o, "towns", f.towns.toString(), true);
     o = field(o, "momentum", f.momentum.toString(), true);
     o = field(o, "chaos", f.chaos.toString(), true);
-    o = field(o, "vassal", f.vassalOf.toString(), true);
     o = field(o, "gained", f.gained.toString(), true);
     o = field(o, "lost", f.lost.toString(), true);
     o = field(o, "captured", f.captured.toString(), true);
