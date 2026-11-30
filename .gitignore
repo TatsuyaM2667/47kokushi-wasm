@@ -6,3 +6,4 @@ public/engine.wasm
 __pycache__/
 .DS_Store
 .cache/
+public/bgm/

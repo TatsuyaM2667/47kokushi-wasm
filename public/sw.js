@@ -32,15 +32,38 @@ self.addEventListener("activate", (event) => {
 });
 
 // 同じサイトのGETは「保存済みを先に返し、裏で取り直す」。通信できなければ保存済みだけで動く
+/** 音声の部分取得（Range）：保存済みならその範囲を 206 で切り出し、無ければ Range を付けてそのまま取りに行く */
+async function rangeResponse(req) {
+  const range = req.headers.get("range");
+  const hit = await caches.match(req.url, { ignoreSearch: true, ignoreVary: true });
+  if (!hit) return fetch(req.url, { headers: { range } });
+  const body = await hit.arrayBuffer();
+  const [, from, to] = /bytes=(\d*)-(\d*)/.exec(range) ?? [];
+  const start = Number(from || 0), end = Math.min(to ? Number(to) : body.byteLength - 1, body.byteLength - 1);
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": hit.headers.get("Content-Type") ?? "audio/mpeg",
+      "Content-Range": `bytes ${start}-${end}/${body.byteLength}`,
+      "Content-Length": String(end - start + 1),
+      "Accept-Ranges": "bytes",
+    },
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  if (req.headers.has("range")) {
+    event.respondWith(rangeResponse(req));
+    return;
+  }
   event.respondWith((async () => {
     // ignoreVary: 保存時と読み込み時で Origin ヘッダーが違っても（モジュールJSなど）同じファイルとして返す
     const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true });
     const network = fetch(req).then(async (res) => {
       const cache = await currentCache();
-      if (cache && res.ok && !req.url.endsWith(MANIFEST)) await cache.put(req, res.clone());
+      if (cache && res.status === 200 && !req.url.endsWith(MANIFEST)) // 音声の部分取得(206)は保存できない await cache.put(req, res.clone());
       return res;
     }).catch(() => undefined);
     if (hit) return hit;

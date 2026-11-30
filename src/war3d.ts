@@ -2058,6 +2058,7 @@ export class War3D {
           run: () => {
             this.townAnim.set(o.to, { from, to: this.baseColor(o.to, this.owners[o.to], new THREE.Color()), start: this.time.value });
             this.ignite(o.to);
+            this.onSound("capture");
             this.shockwave(x1, z1, this.unitBase * 0.67 * this.unitScale * 6);
           },
         });
@@ -2105,6 +2106,9 @@ export class War3D {
   }
 
   /** 占領を伴わない合戦（撃退など）の砲撃演出 */
+  /** 効果音を鳴らす先（main が audio.play を渡す） */
+  onSound: (kind: "cannon" | "boom" | "plane" | "naval" | "capture") => void = () => undefined;
+
   playBattle(fromTown: number, toTown: number): void {
     const a = this.snap?.towns[fromTown];
     const b = this.snap?.towns[toTown];
@@ -2116,6 +2120,7 @@ export class War3D {
   }
 
   private fireShell(x0: number, z0: number, x1: number, z1: number, big: boolean): void {
+    this.onSound("cannon");
     const len = Math.hypot(x1 - x0, z1 - z0);
     const j = this.unitBase * 2.7 * this.unitScale;
     this.shells.push({
@@ -2126,6 +2131,7 @@ export class War3D {
   }
 
   private explode(x: number, z: number, power: number): void {
+    this.onSound("boom");
     const s = this.unitBase * 0.67 * this.unitScale * power;
     const y = groundY(x, z) + s * 0.3;
     this.fire.emit(x, y + s, z, 0, 0, 0, s * 5, 0.18, 0.5, 0.9, 0.7, 0.45, 0.6, 0.25, 0.05);
@@ -2235,6 +2241,7 @@ export class War3D {
   // ---------- 爆撃・艦砲射撃・炎上 ----------
   /** 攻撃元から目標へ爆撃機3機の編隊を飛ばす（戦闘機の有無に関係なく出す演出） */
   private launchSortie(x0: number, z0: number, x1: number, z1: number): void {
+    this.onSound("plane");
     const len = Math.hypot(x1 - x0, z1 - z0);
     this.sorties.push({ x0, z0, x1, z1, start: this.time.value, dur: 2.2 + len * 0.05, dropped: false });
   }
@@ -2293,6 +2300,7 @@ export class War3D {
       if (idx >= 0) this.warships.set(idx, f.x, -0.005 + bob, f.z, f.yaw, size * 2.2, 0, Math.sin(t * 1.3 + f.z) * 0.03);
       if (t >= f.nextShot) {
         f.nextShot = t + 0.55;
+        this.onSound("naval");
         // 砲口の閃光と砲煙、そして目標への砲弾
         this.fire.emit(f.x + Math.sin(f.yaw) * size * 1.5, size * 0.9, f.z + Math.cos(f.yaw) * size * 1.5, 0, 0, 0, size * 3, 0.15, 0.4, 1, 0.85, 0.5, 1, 0.4, 0.1);
         this.smoke.emit(f.x, size * 0.9, f.z, 0, size * 0.6, 0, size * 1.6, 1.6, 1.5, 0.5, 0.5, 0.48);

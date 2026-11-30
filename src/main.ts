@@ -3,6 +3,7 @@ import { GameEngine } from "./engine";
 import { colorOf } from "./map";
 import type { TileMode } from "./map";
 import { War3D } from "./war3d";
+import { handleAudioInput, play, renderAudioSettings } from "./audio";
 import type { MapSnapshot, Theater } from "./war3d";
 import { EuropeGame } from "./europe";
 import type { EuropeSave, EuropeScenario, EuropeSnapshot } from "./europe";
@@ -601,6 +602,7 @@ function renderMenuPanel(): string {
       ${offlineButton()}
       <button data-action="restart" class="danger">タイトルへ戻る</button>
     </div></div>
+    ${renderAudioSettings()}
     <div class="panel-section"><h3>遊び方</h3>
       <p>毎月、行動力を使って内政・徴兵・出陣・外交を行う。月を進めると合戦と収入が解決し、他の勢力も動く。</p>
       <p>4年ごとの知事選で支持が50%を切ると落選。すべての町を取れば天下統一。</p></div>`;
@@ -973,6 +975,7 @@ function renderEuropeLeft(): void {
       ${offlineButton()}
       <button data-action="restart" class="danger">タイトルへ戻る</button>
     </div><p class="hint">シナリオごとに別々に保存される。</p></div>
+    ${renderAudioSettings()}
     <div class="panel-section"><h3>地図</h3><p class="hint">${europeGame.data.meta.sources.map(html).join("<br>")}</p></div>`;
 }
 
@@ -1066,6 +1069,7 @@ function showEuropeEvents(report = ""): boolean {
 }
 
 function showEuropeResult(): void {
+  play(europeSnap.result === 1 ? "victory" : "defeat");
   const titles: Record<number, string> = { 1: "欧州制圧", 2: "戦線崩壊", 3: "期日の決着" };
   showModal(titles[europeSnap.result] ?? "決着", `<p>${html(europeSnap.msg)}</p><button data-action="restart" class="primary">タイトルへ</button>`, true);
 }
@@ -1119,6 +1123,7 @@ function notifyNews(news: { turn: number; text: string; kind?: number }[], myNam
     window.setTimeout(() => card.classList.add("leaving"), 7000);
     window.setTimeout(() => card.remove(), 7600);
   };
+  if (picks.length) play("alert");
   for (const n of picks.slice(0, 4)) show(n.text, flagFor(n.text), mine(n.text));
   if (picks.length > 4) show(`ほかにも情勢が${picks.length - 4}件動いた（報せタブで確認）`, null, false);
 }
@@ -1184,6 +1189,7 @@ function apply(next: Snapshot): void {
 }
 
 function showResult(): void {
+  play(snap.result === 1 || (snap.result === 3 && snap.rank === 1) ? "victory" : "defeat");
   const titles: Record<number, string> = { 1: "天下統一", 2: "天下取りの終わり", 3: "年代の決着" };
   const bodies: Record<number, string> = {
     1: "47都道府県をひとつにまとめた。日本の主はあなただ。",
@@ -1364,6 +1370,9 @@ async function handleAction(action: string, el: Element): Promise<void> {
     case "credits":
       await showCredits();
       break;
+    case "audioSettings":
+      showModal("音の設定", `${renderAudioSettings()}<p class="hint">この端末だけの設定。BGMと効果音は最初はオフ。</p>`);
+      break;
     case "cacheAll":
       await cacheAll();
       break;
@@ -1496,6 +1505,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "next": {
       war.nightAndDay();
+      play("month");
       if (isEurope()) {
         const before = euroOwnedCount();
         const report = europeGame.nextMonth();
@@ -1658,6 +1668,7 @@ async function main(): Promise<void> {
       if (!isEurope()) selectedPref = pref;
     },
   });
+  war.onSound = play;
   setLoad("演算エンジンを起動しています…", 0.15);
   const [created, flags] = await Promise.all([
     GameEngine.create(),
@@ -1692,11 +1703,13 @@ window.addEventListener("unhandledrejection", (event) => reportError(event.reaso
 document.addEventListener("click", (event) => {
   const el = (event.target as Element).closest<Element>("[data-action]");
   if (!el || (el as HTMLButtonElement).disabled) return;
+  play("click");
   void handleAction(el.getAttribute("data-action") ?? "", el).catch(reportError);
 });
 
 document.addEventListener("input", (event) => {
   const target = event.target as HTMLInputElement;
+  if (target.type === "range" && handleAudioInput(target)) return;
   if (target.id === "flagSearch") renderFlagResults();
   if (target.id === "moveRange") $("#moveValue").textContent = NUM(Number(target.value));
   if (target.id === "troopsRange") {
@@ -1712,6 +1725,7 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const target = event.target as HTMLSelectElement;
+  if ((target as HTMLElement as HTMLInputElement).type !== "range" && handleAudioInput(target)) return;
   if (target.id === "prefProfileSelect") {
     selectedPref = Number(target.value);
     renderLeft();
