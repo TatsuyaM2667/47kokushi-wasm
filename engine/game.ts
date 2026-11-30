@@ -1,6 +1,8 @@
 import {
   PREF_COUNT, PREF_NAMES, SPECIALS, PERSONALITIES,
   NAVAL, REGIONS, REGION_NAMES, STARS, LAND_PAIRS, SEA_PAIRS,
+  START_YEAR, START_MONTH, TYPHOON_LAT, TERRAIN_SCALE, WORD_TOWN, WORD_CAPITAL, WORD_ELECTION,
+  WIN_TEXT, PICKED_TEXT, INITIAL_OWNER, INITIAL_IDEOLOGY, seedRelations,
 } from "./data";
 import {
   REAL_TOWN_COUNT, REAL_NAMES, REAL_PREF, REAL_POP, REAL_LON, REAL_LAT,
@@ -231,15 +233,6 @@ function applyPairRelations(pairs: i32[], delta: i32): void {
   }
 }
 
-function applyGroupRelations(group: i32[], delta: i32, treatyBit: i32, months: i32): void {
-  for (let i = 0; i < group.length; i++) {
-    for (let j = i + 1; j < group.length; j++) {
-      adjustRel(group[i], group[j], delta);
-      if (treatyBit > 0) setTreaty(group[i], group[j], treatyBit, months);
-    }
-  }
-}
-
 function applyHistoricalRelations(): void {
   for (let a = 1; a <= PREF_COUNT; a++) {
     for (let b = a + 1; b <= PREF_COUNT; b++) {
@@ -248,20 +241,7 @@ function applyHistoricalRelations(): void {
   }
   applyPairRelations(LAND_PAIRS, 24);
   applyPairRelations(SEA_PAIRS, 10);
-  let kantou: i32[] = [8, 9, 10, 11, 12, 13, 14];
-  let touhoku: i32[] = [2, 3, 4, 5, 6, 7];
-  let kinki: i32[] = [25, 26, 27, 28, 29, 30];
-  let satsuma: i32[] = [35, 42, 43, 45];
-  let saigoku: i32[] = [33, 34, 35];
-  applyGroupRelations(kantou, 28, 0, 0);
-  applyGroupRelations(touhoku, 22, 0, 0);
-  applyGroupRelations(kinki, 30, 0, 0);
-  applyGroupRelations(satsuma, 55, 1, 24);
-  applyGroupRelations(saigoku, 20, 0, 0);
-  for (let i = 0; i < satsuma.length; i++) adjustRel(7, satsuma[i], -55);
-  adjustRel(1, 2, 18);
-  adjustRel(47, 45, 16);
-  adjustRel(47, 42, 12);
+  seedRelations(adjustRel, setTreaty);
 }
 
 function hasTreaty(a: i32, b: i32, bit: i32): bool {
@@ -408,7 +388,7 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
     f.support = 62.0;
     f.personality = (p * 7 + <i32>(seed % 11)) % 5;
     // 気質から体制を決める（好戦的→ファシズム、慎重・義理堅い→君主制、商人→民主、野心家→共産）。プレイヤーは民主主義で始まる
-    f.ideology = p == game.player ? IDEO_DEMOCRACY
+    f.ideology = INITIAL_IDEOLOGY.length > 0 ? INITIAL_IDEOLOGY[p - 1] : p == game.player ? IDEO_DEMOCRACY
       : f.personality == 0 ? IDEO_FASCISM : f.personality == 4 ? IDEO_COMMUNISM : f.personality == 2 ? IDEO_DEMOCRACY : IDEO_MONARCHY;
     f.tech = [0, 0, 0, 0];
     f.alive = 1;
@@ -420,8 +400,8 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
     t.id = i;
     t.pref = REAL_PREF[i];
     t.name = REAL_NAMES[i];
-    t.owner = t.pref;
-    t.initialOwner = t.pref;
+    t.owner = INITIAL_OWNER.length > 0 ? INITIAL_OWNER[i] : t.pref;
+    t.initialOwner = t.owner;
     t.pop = REAL_POP[i];
     t.lon = REAL_LON[i];
     t.lat = REAL_LAT[i];
@@ -430,26 +410,29 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
     t.elder = REAL_ELDER[i];
     t.troops = <i32>(t.pop * (80.0 + rndF() * 30.0));
     t.morale = 62 + rndInt(12);
-    t.capitalTown = i == REAL_CAPITAL[t.pref - 1] ? 1 : 0;
+    t.capitalTown = i == REAL_CAPITAL[t.owner - 1] ? 1 : 0;
     t.castle = t.capitalTown == 1 ? 2 : (t.pop > 80.0 ? 1 : 0);
     t.commerce = clampI(<i32>(t.tax / 6000.0), 0, 4) + t.capitalTown;
     t.farm = clampI(<i32>(t.elder / 30.0), 0, 2) + (REAL_SPECIAL[i] == 1 ? 1 : 0);
     t.industry = clampI(<i32>(t.tax / 9000.0), 0, 4);
     t.port = REAL_PORT[i];
     // 初期インフラ：県庁3、港・大都市2、町1、小村0
-    t.infra = i == REAL_CAPITAL[t.pref - 1] ? 3 : t.port == 1 || t.pop > 30.0 ? 2 : t.pop > 6.0 ? 1 : 0;
+    t.infra = t.capitalTown == 1 ? 3 : t.port == 1 || t.pop > 30.0 ? 2 : t.pop > 6.0 ? 1 : 0;
     t.specialty = REAL_SPECIAL[i];
     game.towns.push(t);
   }
 
   buildNeighbors();
+  // 開始時に領土の無い勢力（植民地など、他国の支配下で始まる国）は最初から表に出ない
+  for (let i = 0; i < game.towns.length; i++) faction(game.towns[i].owner).towns++;
+  for (let p = 1; p <= PREF_COUNT; p++) if (faction(p).towns == 0) faction(p).alive = 0;
   recount();
   game.apMax = apFor(playerFaction());
   game.ap = game.apMax;
   game.rank = ranking();
   addNews(0, "「" + PREF_NAMES[game.player - 1] + "」で天下取りが始まった。まずは地固めを。");
   addNews(1, "開幕から半年はどの勢力も攻めてこない。");
-  game.lastMsg = "都道府県を選んだ。月を進めて天下を目指そう。";
+  game.lastMsg = PICKED_TEXT;
 }
 
 function recount(): void {
@@ -550,23 +533,23 @@ function terrainPenalty(from: i32, to: i32, season: i32): f64 {
   let a = town(from);
   let b = town(to);
   let diff = Math.abs(a.lat - b.lat) + Math.abs(a.lon - b.lon) * 0.6;
-  let penalty = clamp(diff * 0.05, 0.0, 0.3);
-  if (season == 3 && diff > 2.0) penalty += 0.08;
+  let penalty = clamp(diff * TERRAIN_SCALE, 0.0, 0.3);
+  if (season == 3 && diff * TERRAIN_SCALE > 0.1) penalty += 0.08;
   return 1.0 - penalty;
 }
 
 export function season(): i32 {
-  let m = ((game.turn + 3) % 12) + 1;
+  let m = month();
   return <i32>Math.floor((<f64>m - 1.0) / 3.0);
 }
 
 export function year(): i32 {
-  // 開始は2027年4月（turn 0）。1月で年が繰り上がる
-  return 2027 + <i32>Math.floor(<f64>(game.turn + 3) / 12.0);
+  // turn 0 が開始月。1月で年が繰り上がる
+  return START_YEAR + <i32>Math.floor(<f64>(game.turn + START_MONTH - 1) / 12.0);
 }
 
 export function month(): i32 {
-  return ((game.turn + 3) % 12) + 1;
+  return ((game.turn + START_MONTH - 1) % 12) + 1;
 }
 
 export function estimate(from: i32, to: i32, troops: i32): string {
@@ -643,12 +626,12 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 6:
     case 7:
       t = town(a);
-      if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); break; }
+      if (t.owner != game.player) { message(false, "自領の" + WORD_TOWN + "を選んでほしい。"); break; }
       doDevelop(kind, t, f, b);
       break;
     case 3:
       t = town(a);
-      if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); break; }
+      if (t.owner != game.player) { message(false, "自領の" + WORD_TOWN + "を選んでほしい。"); break; }
 
       t.morale = clampI(t.morale + 16, 0, 100);
       f.morale = clampI(f.morale + 3, 10, 100);
@@ -662,7 +645,7 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
       t = town(a);
       if (t.owner != game.player || town(b).owner != game.player) { message(false, "自領どうしでしか移動できない。"); break; }
       // 自領どうしなら鉄道・道路で、離れた町へも移せる
-      if (a == b) { message(false, "同じ町だ。"); break; }
+      if (a == b) { message(false, "同じ" + WORD_TOWN + "だ。"); break; }
       let amount = clampI(c, 0, t.troops);
       t.troops -= amount;
       town(b).troops += amount;
@@ -716,7 +699,7 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 20: {
       // インフラ整備：a=町
       t = town(a);
-      if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); break; }
+      if (t.owner != game.player) { message(false, "自領の" + WORD_TOWN + "を選んでほしい。"); break; }
       if (t.infra >= 3) { message(false, "インフラはこれ以上上げられない。"); break; }
       let cost = <f64>(20 * (t.infra + 1));
       if (!pay(f, cost)) { message(false, "予算が足りない（要 " + f1(cost) + "）。"); break; }
@@ -728,14 +711,14 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 21: {
       // 補給拠点の設置：a=町（インフラ1以上）
       t = town(a);
-      if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); break; }
+      if (t.owner != game.player) { message(false, "自領の" + WORD_TOWN + "を選んでほしい。"); break; }
       if (t.hub == 1) { message(false, "すでに補給拠点だ。"); break; }
       if (t.infra < 1) { message(false, "補給拠点にはインフラ1以上が要る。"); break; }
       if (!pay(f, 45.0)) { message(false, "予算が足りない（要 45）。"); break; }
       t.hub = 1;
       spend(game.player);
       supplyUpdate();
-      message(true, t.name + "に補給拠点を置いた。周り" + (3 + t.infra * 2).toString() + "町まで補給が届く。");
+      message(true, t.name + "に補給拠点を置いた。周り" + (3 + t.infra * 2).toString() + WORD_TOWN + "まで補給が届く。");
       break;
     }
     case 18: {
@@ -837,7 +820,7 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
     message(true, t.name + "で" + f1(<f64>n) + "兵を雇った。");
     return;
   } else if (kind == 7) {
-    if (t.port != 1) { message(false, "港の町でしか造船できない。"); return; }
+    if (t.port != 1) { message(false, "港の" + WORD_TOWN + "でしか造船できない。"); return; }
     cost = naval(f.id) ? 24.0 : 35.0;
     eq = 10;
     name = "造船";
@@ -852,7 +835,7 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
 
 function doGather(target: i32, f: Faction): void {
   let t = town(target);
-  if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); return; }
+  if (t.owner != game.player) { message(false, "自領の" + WORD_TOWN + "を選んでほしい。"); return; }
   let gathered = 0;
   let used: i32[] = [];
   for (let i = 0; i < game.towns.length; i++) {
@@ -901,9 +884,9 @@ function queueOrder(owner: i32, from: i32, to: i32, troops: i32, eta: i32, sea: 
 function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   let a = town(from);
   let b = town(to);
-  if (a.owner != fid || b.owner == fid) { message(false, "出陣できない町だ。"); return false; }
+  if (a.owner != fid || b.owner == fid) { message(false, "出陣できない" + WORD_TOWN + "だ。"); return false; }
   let link = reach(from, to);
-  if (link == 0) { message(false, "隣り合った町にしか攻め込めない。"); return false; }
+  if (link == 0) { message(false, "隣り合った" + WORD_TOWN + "にしか攻め込めない。"); return false; }
   if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) {
     message(false, "約束があるので攻められない。");
     return false;
@@ -914,7 +897,7 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   let ships = 0;
   if (link == 2) {
     ships = 1;
-    if (a.lat < 33.8 && (month() == 8 || month() == 9)) eta = 1;
+    if (a.lat < TYPHOON_LAT && (month() == 8 || month() == 9)) eta = 1;
     if (season() == 3 && rndF() < 0.2) eta = 1;
     if (f.ships < ships) { message(false, "船が足りない。"); return false; }
     f.ships -= ships;
@@ -1063,7 +1046,7 @@ function relocateCapital(oldOwner: i32, lostId: i32): void {
   }
   oldf.capitalTown = best;
   game.towns[best].capitalTown = 1;
-  addNews(4, oldf.name + "の県庁が陥落！ " + game.towns[best].name + "へ移った。");
+  addNews(4, oldf.name + "の" + WORD_CAPITAL + "が陥落！ " + game.towns[best].name + "へ移った。");
 }
 
 /** 首都陥落の動揺：民心の低い町が近くの勢力へ寝返る */
@@ -1101,7 +1084,7 @@ function surrenders(): void {
       count++;
     }
     f.capitalTown = -1;
-    addNews(4, f.name + "が" + faction(captor).name + "に無条件降伏した。" + count.toString() + "町すべてが占領下に入る。");
+    addNews(4, f.name + "が" + faction(captor).name + "に無条件降伏した。" + count.toString() + WORD_TOWN + "すべてが占領下に入る。");
   }
 }
 
@@ -1324,7 +1307,7 @@ function economyTurn(): void {
       t.morale = clampI(t.morale - 4, 0, 100);
       starving++;
     }
-    if (fid == game.player && starving > 0) addNews(5, "補給が途切れた" + starving.toString() + "町で兵糧が尽き、兵が飢えている。");
+    if (fid == game.player && starving > 0) addNews(5, "補給が途切れた" + starving.toString() + WORD_TOWN + "で兵糧が尽き、兵が飢えている。");
     income *= (1.0 + <f64>f.tech[TECH_INDUSTRY] * 0.06)
       * (f.ideology == IDEO_DEMOCRACY ? 1.05 : f.ideology == IDEO_COMMUNISM ? 0.95 : 1.0);
     f.budget += income;
@@ -1584,7 +1567,7 @@ function doAttackCpu(fid: i32, from: i32, to: i32, sent: i32): bool {
   if (link == 2) {
     if (f.ships < 1) return false;
     f.ships--;
-    eta = (a.lat < 33.8 && (month() == 8 || month() == 9)) ? 1 : 0;
+    eta = (a.lat < TYPHOON_LAT && (month() == 8 || month() == 9)) ? 1 : 0;
   }
   a.troops -= sent;
   queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : 0);
@@ -1596,10 +1579,10 @@ function checkEvents(): void {
     updateSupport();
     if (playerFaction().support < 50.0) {
       game.result = 2;
-      addNews(4, "知事選に落選した。天下取りはここまで。");
+      addNews(4, WORD_ELECTION + "に落選した。天下取りはここまで。");
     } else {
       playerFaction().morale = clampI(playerFaction().morale + 6, 5, 100);
-      addNews(4, "知事選に勝った！ 支持は" + f1(playerFaction().support) + "%。");
+      addNews(4, WORD_ELECTION + "に勝った！ 支持は" + f1(playerFaction().support) + "%。");
     }
   }
   let pf = playerFaction();
@@ -1607,7 +1590,7 @@ function checkEvents(): void {
   for (let i = 0; i < game.towns.length; i++) if (game.towns[i].owner != game.player) ownedAll = false;
   if (ownedAll) {
     game.result = 1;
-    addNews(4, "天下統一！ 47県を一つにまとめた。");
+    addNews(4, WIN_TEXT);
   } else if (pf.alive == 0 || pf.towns == 0) {
     game.result = 2;
     addNews(4, "本拠を失い、勢力は滅んだ。");
@@ -1814,4 +1797,68 @@ export function snapshot(): string {
   s += ",\"rankIds\":" + numArray(game.rank);
   s += "}";
   return s;
+}
+
+/** 史実イベント（画面側が日付を見て呼ぶ。セーブの再生にも記録される）
+ *  kind 1=侵攻（value=国境の町から出す兵の割合%） 2=併合（国境が接しているときだけ） 3=士気・支持 4=同盟 */
+export function historyEvent(kind: i32, actor: i32, target: i32, value: i32): string {
+  if (actor < 1 || actor > PREF_COUNT || game.result != 0) return snapshot();
+  let f = faction(actor);
+  if (f.alive == 0) return snapshot();
+  if (kind == 3) {
+    f.morale = clampI(f.morale + value, 5, 100);
+    f.support = clamp(f.support + <f64>value, 5.0, 95.0);
+    return snapshot();
+  }
+  if (target < 1 || target > PREF_COUNT || target == actor || faction(target).alive == 0) return snapshot();
+  let e = faction(target);
+  if (kind == 4) {
+    adjustRel(actor, target, 40);
+    setTreaty(actor, target, 1, 120);
+    addNews(3, f.name + "と" + e.name + "が同盟を結んだ。");
+    return snapshot();
+  }
+  // 侵攻・併合は国境が接しているときだけ（離れた国にいきなり攻め込まない）
+  let launched = 0;
+  let border = false;
+  for (let i = 0; i < game.towns.length; i++) {
+    let a = game.towns[i];
+    if (a.owner != actor) continue;
+    let best = -1;
+    for (let k = game.neighborStart[i]; k < game.neighborStart[i + 1]; k++) {
+      let j = game.neighborTo[k];
+      if (game.towns[j].owner != target) continue;
+      border = true;
+      if (best < 0 || game.towns[j].troops < game.towns[best].troops) best = j;
+    }
+    if (kind != 1 || best < 0) continue;
+    let sent = <i32>(<f64>a.troops * <f64>clampI(value, 5, 95) / 100.0);
+    if (sent < 100) continue;
+    a.troops -= sent;
+    queueOrder(actor, i, best, sent, 0, adjacent(i, best) == 2 ? 1 : 0);
+    launched++;
+  }
+  if (!border) return snapshot();
+  // 約束は破られ、関係は冷え込む
+  let k1 = idx(actor, target), k2 = idx(target, actor);
+  game.treaty[k1] = 0;
+  game.treaty[k2] = 0;
+  adjustRel(actor, target, -60);
+  if (kind == 2) {
+    let count = 0;
+    for (let i = 0; i < game.towns.length; i++) {
+      let t = game.towns[i];
+      if (t.owner != target) continue;
+      t.owner = actor;
+      t.capitalTown = 0;
+      count++;
+    }
+    e.capitalTown = -1;
+    addNews(4, f.name + "が" + e.name + "を併合した（" + count.toString() + WORD_TOWN + "）。");
+    recount();
+  } else if (launched > 0) {
+    f.warTarget = target;
+    addNews(4, f.name + "が" + e.name + "への侵攻を開始した！");
+  }
+  return snapshot();
 }

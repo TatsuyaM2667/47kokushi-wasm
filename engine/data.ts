@@ -241,3 +241,39 @@ export const REGION_NAMES: string[] = [
   "四国",
   "九州・沖縄",
 ];
+
+// ---------- シナリオごとの設定（世界・欧州版は scripts/build-engines.mjs が別の値で生成する） ----------
+export const START_YEAR: i32 = 2027;
+export const START_MONTH: i32 = 4;
+/** この緯度より南の航路は8〜9月に台風で1か月遅れる（無効にするなら -91） */
+export const TYPHOON_LAT: f64 = 33.8;
+/** 遠い町を攻めるときの地形の不利（緯度経度の差あたり） */
+export const TERRAIN_SCALE: f64 = 0.05;
+export const WORD_TOWN: string = "町";
+export const WORD_CAPITAL: string = "県庁";
+export const WORD_ELECTION: string = "知事選";
+export const WIN_TEXT: string = "天下統一！ 47県を一つにまとめた。";
+export const PICKED_TEXT: string = "都道府県を選んだ。月を進めて天下を目指そう。";
+/** 町ごとの開始時の持ち主（空なら町の属する県＝REAL_PREF） */
+export const INITIAL_OWNER: i32[] = [];
+
+/** 歴史的な間柄：地方のまとまり、薩長同盟、会津と薩長の因縁など */
+export function seedRelations(rel: (a: i32, b: i32, d: i32) => void, treaty: (a: i32, b: i32, bit: i32, months: i32) => void): void {
+  const groups: i32[][] = [[8, 9, 10, 11, 12, 13, 14], [2, 3, 4, 5, 6, 7], [25, 26, 27, 28, 29, 30], [35, 42, 43, 45], [33, 34, 35]];
+  const deltas: i32[] = [28, 22, 30, 55, 20];
+  for (let g = 0; g < groups.length; g++) {
+    const group = groups[g];
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        rel(group[i], group[j], deltas[g]);
+        if (g == 3) treaty(group[i], group[j], 1, 24);
+      }
+    }
+  }
+  for (let i = 0; i < groups[3].length; i++) rel(7, groups[3][i], -55);
+  rel(1, 2, 18);
+  rel(47, 45, 16);
+  rel(47, 42, 12);
+}
+/** 勢力ごとの開始時の体制（0民主 1君主 2ファシズム 3共産）。空なら気質から決め、プレイヤーは民主主義 */
+export const INITIAL_IDEOLOGY: i32[] = [];

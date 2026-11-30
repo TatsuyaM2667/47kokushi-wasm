@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build:wasm": "asc engine/main.ts --outFile public/engine.wasm --optimize --runtime incremental --exportRuntime",
+    "build:wasm": "asc engine/main.ts --outFile public/engine.wasm --optimize --runtime incremental --exportRuntime && node scripts/build-engines.mjs",
     "build:web": "vite build",
     "build": "npm run build:wasm && npm run build:web",
-    "dev:wasm": "asc engine/main.ts --outFile public/engine.wasm --sourceMap --runtime incremental --exportRuntime",
+    "dev:wasm": "asc engine/main.ts --outFile public/engine.wasm --sourceMap --runtime incremental --exportRuntime && node scripts/build-engines.mjs",
     "dev": "npm run dev:wasm && vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",

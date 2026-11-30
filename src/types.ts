@@ -134,6 +134,8 @@ export type CallArgs = [number, number, number, number];
 export interface SaveData {
   version: number;
   setup: CallArgs;
-  calls: Array<{ name: "cmd" | "nextMonth"; args: CallArgs }>;
+  calls: Array<{ name: "cmd" | "nextMonth" | "event"; args: CallArgs }>;
+  /** 欧州・世界シナリオのセーブ（無ければ日本） */
+  scenario?: string;
   savedAt: string;
 }

@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 .cache/
 public/bgm/
+public/engine-*.wasm

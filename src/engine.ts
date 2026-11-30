@@ -9,6 +9,7 @@ interface WasmExports extends WebAssembly.Exports {
   odds(from: number, to: number, troops: number): number;
   adj(from: number, to: number): number;
   reachable(from: number, to: number): number;
+  event(kind: number, actor: number, target: number, value: number): number;
 }
 
 const SAVE_KEY = "47kokushi-wasm-save-v1";
@@ -16,18 +17,29 @@ const decoder = new TextDecoder("utf-16le");
 
 export class GameEngine {
   private readonly exports: WasmExports;
+  private readonly saveKey: string;
+  readonly scenario: string;
   private recording = true;
   private setup: CallArgs = [0, 13, 1, 1];
   private calls: SaveData["calls"] = [];
 
-  private constructor(exports: WasmExports) {
+  private constructor(exports: WasmExports, scenario: string) {
     this.exports = exports;
+    this.scenario = scenario;
+    this.saveKey = GameEngine.saveKeyFor(scenario);
   }
 
-  static async create(): Promise<GameEngine> {
-    const url = new URL("engine.wasm", document.baseURI);
+  /** シナリオごとのセーブの置き場所（日本は以前からの名前のまま） */
+  static saveKeyFor(scenario: string): string {
+    return scenario === "japan" ? SAVE_KEY : `${SAVE_KEY}-${scenario}`;
+  }
+
+  /** wasm：日本は engine.wasm、欧州・世界は engine-<scenario>.wasm */
+  static async create(scenario = "japan"): Promise<GameEngine> {
+    const file = scenario === "japan" ? "engine.wasm" : `engine-${scenario}.wasm`;
+    const url = new URL(file, document.baseURI);
     const response = await fetch(url);
-    if (!response.ok) throw new Error(`engine.wasm の読み込みに失敗しました (${response.status})`);
+    if (!response.ok) throw new Error(`${file} の読み込みに失敗しました (${response.status})`);
     const bytes = await response.arrayBuffer();
     const imports: WebAssembly.Imports = {
       env: {
@@ -37,7 +49,7 @@ export class GameEngine {
       },
     };
     const { instance } = await WebAssembly.instantiate(bytes, imports);
-    return new GameEngine(instance.exports as unknown as WasmExports);
+    return new GameEngine(instance.exports as unknown as WasmExports, scenario);
   }
 
   private readString(ptr: number): string {
@@ -46,7 +58,7 @@ export class GameEngine {
     return decoder.decode(new Uint8Array(this.exports.memory.buffer, ptr, bytes));
   }
 
-  private invoke(name: "boot" | "cmd" | "nextMonth" | "state", args: number[]): Snapshot {
+  private invoke(name: "boot" | "cmd" | "nextMonth" | "state" | "event", args: number[]): Snapshot {
     const ptr = (this.exports[name] as (...values: number[]) => number)(...args);
     return JSON.parse(this.readString(ptr)) as Snapshot;
   }
@@ -62,6 +74,13 @@ export class GameEngine {
     const args: CallArgs = [kind, a, b, c];
     if (this.recording) this.calls.push({ name: "cmd", args });
     return this.invoke("cmd", args);
+  }
+
+  /** 史実イベント（kind 1=侵攻 2=併合 3=士気 4=同盟） */
+  event(kind: number, actor: number, target: number, value: number): Snapshot {
+    const args: CallArgs = [kind, actor, target, value];
+    if (this.recording) this.calls.push({ name: "event", args });
+    return this.invoke("event", args);
   }
 
   nextMonth(): Snapshot {
@@ -94,6 +113,7 @@ export class GameEngine {
   exportSave(): SaveData {
     return {
       version: 1,
+      ...(this.scenario === "japan" ? {} : { scenario: this.scenario }),
       setup: this.setup,
       calls: this.calls,
       savedAt: new Date().toISOString(),
@@ -101,7 +121,7 @@ export class GameEngine {
   }
 
   hasSave(): SaveData | null {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(this.saveKey);
     if (!raw) return null;
     try {
       const data = JSON.parse(raw) as SaveData;
@@ -112,7 +132,7 @@ export class GameEngine {
   }
 
   saveLocal(): void {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(this.exportSave()));
+    localStorage.setItem(this.saveKey, JSON.stringify(this.exportSave()));
   }
 
   replay(data: SaveData): Snapshot {
@@ -121,7 +141,7 @@ export class GameEngine {
     this.recording = false;
     let snap = this.invoke("boot", this.setup);
     for (const call of this.calls) {
-      snap = call.name === "cmd" ? this.invoke("cmd", call.args) : this.invoke("nextMonth", []);
+      snap = call.name === "nextMonth" ? this.invoke("nextMonth", []) : this.invoke(call.name, call.args);
     }
     this.recording = true;
     return snap;

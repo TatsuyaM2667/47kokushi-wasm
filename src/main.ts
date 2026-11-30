@@ -4,9 +4,9 @@ import { colorOf } from "./map";
 import type { TileMode } from "./map";
 import { War3D } from "./war3d";
 import { handleAudioInput, play, renderAudioSettings } from "./audio";
-import type { MapSnapshot, Theater } from "./war3d";
-import { EuropeGame } from "./europe";
-import type { EuropeSave, EuropeScenario, EuropeSnapshot } from "./europe";
+import type { Theater } from "./war3d";
+import { loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
+import { dueEvents, eventCalls, type HistoryEvent } from "./history";
 import { animate } from "animejs";
 import type { Odds, SaveData, Snapshot, TownView } from "./types";
 import { PREF_NAMES, SPECIALS, STARS } from "../engine/data";
@@ -44,7 +44,7 @@ interface FlagsData {
 }
 let flagsData: FlagsData = { japan: { national: null, prefectures: [] }, credits: {} };
 /** 実際の県旗（変更前） */
-const realPrefFlag = (pref: number): string | null => flagsData.japan.prefectures[pref - 1] ?? null;
+const realPrefFlag = (pref: number): string | null => realm?.flags[pref - 1] ?? null;
 /** 表示する県旗：プレイヤーが選んだ旗があればそれ */
 const prefFlag = (pref: number): string | null => prefProfiles[pref - 1]?.img || realPrefFlag(pref);
 
@@ -63,20 +63,20 @@ interface PrefProfile {
 const PREF_PROFILE_KEY = "47kokushi.prefProfiles.v1";
 
 function defaultPrefProfile(pref: number): PrefProfile {
-  return { name: PREF_NAMES[pref - 1] ?? `県${pref}`, flag: "", img: "" };
+  return { name: realm.names[pref - 1] ?? `${realm.words.unit}${pref}`, flag: "", img: "" };
 }
 
 function cleanPrefProfile(value: unknown, pref: number): PrefProfile {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const name = typeof source.name === "string" ? source.name.trim().slice(0, 12) : "";
+  const name = typeof source.name === "string" ? source.name.trim().slice(0, 24) : "";
   const flag = typeof source.flag === "string" ? source.flag.trim().slice(0, 8) : "";
   return { name: name || defaultPrefProfile(pref).name, flag, img: safeFlagPath(source.img) };
 }
 
 function loadPrefProfiles(): PrefProfile[] {
-  const defaults = PREF_NAMES.map((_, i) => defaultPrefProfile(i + 1));
+  const defaults = realm.names.map((_, i) => defaultPrefProfile(i + 1));
   try {
-    const raw = localStorage.getItem(PREF_PROFILE_KEY);
+    const raw = localStorage.getItem(profileKey());
     if (!raw) return defaults;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return defaults;
@@ -86,11 +86,13 @@ function loadPrefProfiles(): PrefProfile[] {
   }
 }
 
-let prefProfiles = loadPrefProfiles();
+/** 名前・旗の設定はシナリオごと（日本は以前からの保存場所のまま） */
+const profileKey = (): string => (realm.id === "japan" ? PREF_PROFILE_KEY : `47kokushi.profiles.${realm.id}`);
+let prefProfiles: PrefProfile[] = [];
 
 function savePrefProfiles(): void {
   try {
-    localStorage.setItem(PREF_PROFILE_KEY, JSON.stringify(prefProfiles));
+    localStorage.setItem(profileKey(), JSON.stringify(prefProfiles));
   } catch {
     return;
   }
@@ -103,51 +105,9 @@ function prefLabel(pref: number): string {
 
 function applyPrefProfiles(): void {
   savePrefProfiles();
-  if (theaterLoaded === "japan") {
+  if (theaterLoaded === realm.id) {
     war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
-    void war.setFlags([null, ...PREF_NAMES.map((_, i) => prefFlag(i + 1))]);
-  }
-  renderAll();
-}
-
-// 欧州の国名・国旗（シナリオごと、この端末だけの表示設定）
-interface NationProfile {
-  name: string;
-  img: string;
-}
-const EURO_PROFILE_KEY = "47kokushi.euroProfiles.v1";
-let euroProfiles: Record<string, Record<string, NationProfile>> = (() => {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(EURO_PROFILE_KEY) ?? "{}");
-    const out: Record<string, Record<string, NationProfile>> = {};
-    if (raw && typeof raw === "object") {
-      for (const [scen, map] of Object.entries(raw as Record<string, unknown>)) {
-        if (!map || typeof map !== "object") continue;
-        out[scen] = {};
-        for (const [id, v] of Object.entries(map as Record<string, Record<string, unknown>>)) {
-          const name = typeof v?.name === "string" ? v.name.trim().slice(0, 24) : "";
-          out[scen][id] = { name, img: safeFlagPath(v?.img) };
-        }
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-})();
-const euroProfile = (id: string): NationProfile | undefined => euroProfiles[europeGame.scenario]?.[id];
-
-function applyEuroProfiles(): void {
-  try {
-    localStorage.setItem(EURO_PROFILE_KEY, JSON.stringify(euroProfiles));
-  } catch {
-    // 保存できなくても表示は変える
-  }
-  const map = euroProfiles[europeGame.scenario] ?? {};
-  europeGame.names = Object.fromEntries(Object.entries(map).filter(([, v]) => v.name).map(([k, v]) => [k, v.name]));
-  if (theaterLoaded === europeGame.scenario) {
-    war.setPrefLabels(europeGame.countries.map((c) => europeGame.nameOf(c.id)));
-    void war.setFlags([null, ...europeGame.countries.map((c) => euroFlag(c.id))]);
+    void war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
   }
   renderAll();
 }
@@ -156,12 +116,6 @@ function applyEuroProfiles(): void {
 const DIFFICULTY_LONG = ["イージー", "ノーマル", "ハード"];
 const LENGTH_NAMES: Record<number, string> = { 1: "10年", 2: "20年", 3: "期限なし" };
 const PERSONALITY_NAMES = ["好戦的", "慎重", "商人気質", "義理堅い", "野心家"];
-const EUROPE_LEFT_TABS = [
-  { id: "stats", label: "列強" },
-  { id: "news", label: "報せ" },
-  { id: "identity", label: "国旗" },
-  { id: "menu", label: "記録" },
-];
 const LEFT_TABS = [
   { id: "news", label: "報せ" },
   { id: "report", label: "戦果" },
@@ -174,7 +128,7 @@ const LEFT_TABS = [
   { id: "menu", label: "記録" },
 ];
 
-type Scenario = "japan" | EuropeScenario;
+type Scenario = "japan" | WorldScenario;
 const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] = [
   { id: "japan", title: "列島統一", date: "2027年4月", lead: "47都道府県・1,741市区町村。知事として隣県を併せ、日本をひとつにまとめる。" },
   { id: "1939", title: "欧州の嵐", date: "1939年9月1日", lead: "ポーランド侵攻前夜の実際の国境。併合されたオーストリア、保護領ボヘミア、ダンツィヒ自由市まで。" },
@@ -188,21 +142,77 @@ const JAPAN_THEATER: Theater = {
   center: [137.5, 36.5], scale: 4, home: [136.2, 36.4, 66], maxDistance: 150, unitBase: 0.045, dem: "data/dem-japan.json",
 };
 
+// ---------- シナリオ（日本・欧州・世界で同じルールと画面。勢力名・旗・地図・言葉だけが違う） ----------
+interface Realm {
+  id: Scenario;
+  names: string[];
+  stars: number[];
+  flags: (string | null)[];
+  /** 選べる勢力（開始時に領土を持つ国）と、開始時の町の数 */
+  playable: number[];
+  startTowns: number[];
+  /** 国 id（史実イベント用。日本は空） */
+  ids: string[];
+  data: ScenarioData | null;
+  words: { unit: string; town: string; towns: string; capital: string; election: string; start: string; official: string };
+}
+const JAPAN_WORDS: Realm["words"] = { unit: "県", town: "町", towns: "市町村", capital: "県庁", election: "知事選", start: "この県で始める", official: "知事として天下を目指す" };
+const WORLD_WORDS: Realm["words"] = { unit: "国", town: "地域", towns: "地域", capital: "首都", election: "総選挙", start: "この国で始める", official: "国の指導者として覇権を目指す" };
+
+function japanRealm(startTowns: number[]): Realm {
+  return {
+    id: "japan", names: PREF_NAMES, stars: STARS, flags: PREF_NAMES.map((_, i) => flagsData.japan.prefectures[i] ?? null),
+    playable: PREF_NAMES.map((_, i) => i + 1), startTowns, ids: [], data: null, words: JAPAN_WORDS,
+  };
+}
+let japan: Realm;
+
+async function loadRealm(id: Scenario): Promise<Realm> {
+  if (id === "japan") return japan;
+  const data = await loadScenario(id);
+  const index = new Map(data.countries.map((c, i) => [c.id, i + 1]));
+  // 植民地などは開始時の支配国の領土として数える（エンジンの INITIAL_OWNER と同じ）
+  const startTowns = data.countries.map(() => 0);
+  for (const p of data.provinces) {
+    const own = index.get(p.country) ?? 0;
+    const owner = index.get(data.countries[own - 1]?.owner ?? "") ?? own;
+    if (owner) startTowns[owner - 1]++;
+  }
+  return {
+    id, names: data.countries.map((c) => c.nameJa || c.name), flags: data.countries.map((c) => c.flag),
+    stars: startTowns.map((n) => (n > 120 ? 1 : n > 40 ? 2 : n > 15 ? 3 : n > 5 ? 4 : 5)),
+    playable: data.countries.map((_, i) => i + 1).filter((f) => startTowns[f - 1] > 0), startTowns,
+    ids: data.countries.map((c) => c.id), data, words: WORLD_WORDS,
+  };
+}
+
+let realm: Realm;
+function setRealm(next: Realm): void {
+  if (realm === next) return;
+  realm = next;
+  prefProfiles = loadPrefProfiles();
+  adjacencyCache.clear();
+  reachCache.clear();
+}
+
+const engines = new Map<Scenario, GameEngine>();
+async function engineFor(id: Scenario): Promise<GameEngine> {
+  let found = engines.get(id);
+  if (!found) {
+    found = await GameEngine.create(id);
+    engines.set(id, found);
+  }
+  return found;
+}
+
 // ---------- 状態 ----------
 let war: War3D;
 let engine: GameEngine;
-const europeGame = new EuropeGame();
 let snap: Snapshot;
-let europeSnap: EuropeSnapshot;
-let scenario: Scenario = "japan";
 let setupScenario: Scenario = "japan";
 let theaterLoaded: Scenario | null = null;
 let selectedPref = 13;
 let selectedTown = 0;
-let selectedCountry = "GER";
-let selectedProvince = -1;
-let europeAttackFrom = -1;
-let europeLeftTab = "stats";
 let selectedLength = 1;
 let selectedDifficulty = 1;
 let leftTab = "news";
@@ -214,12 +224,15 @@ let townIndexKey = "";
 let engineReady = false;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const isEurope = (): boolean => scenario !== "japan";
 const townById = (id: number): TownView | undefined => snap?.towns[id];
 const factionById = (id: number) => snap.factions[id - 1] ?? snap.factions[0];
-const dateOf = (turn: number): string => `${2027 + Math.floor((turn + 3) / 12)}年${((turn + 3) % 12) + 1}月`;
-const relationAt = (a: number, b: number): number => snap.rel[a * 48 + b] ?? 0;
-const treatyAt = (a: number, b: number): number => snap.treaty[a * 48 + b] ?? 0;
+/** ターン番号 → 年月（開始年月はシナリオごとに違うので、今の日付から逆算する） */
+const dateOf = (turn: number): string => {
+  const m = snap.year * 12 + snap.month - 1 - snap.turn + turn;
+  return `${Math.floor(m / 12)}年${(m % 12) + 1}月`;
+};
+const relationAt = (a: number, b: number): number => snap.rel[a * (snap.factions.length + 1) + b] ?? 0;
+const treatyAt = (a: number, b: number): number => snap.treaty[a * (snap.factions.length + 1) + b] ?? 0;
 function treatyNames(a: number, b: number): string {
   const t = treatyAt(a, b);
   const names: string[] = [];
@@ -266,16 +279,16 @@ function adjacentTown(a: TownView, b: TownView): boolean {
 }
 
 // ---------- 戦域 ----------
-function europeTheater(): Theater {
-  const topology = europeGame.data.topology as Theater["topology"];
-  if (europeGame.scenario.startsWith("world")) {
+function worldTheater(r: Realm): Theater {
+  const topology = r.data?.topology as Theater["topology"];
+  if (r.id.startsWith("world")) {
     return {
-      id: europeGame.scenario, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5,
+      id: r.id, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5,
       dem: "data/dem-world.json", demExag: 10, routes: "data/rail-world.json", cities: "data/cities-world.json",
     };
   }
   return {
-    id: europeGame.scenario, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16,
+    id: r.id, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16,
     dem: "data/dem-europe.json", demExag: 6, routes: "data/rail-europe.json", cities: "data/cities-europe.json",
   };
 }
@@ -298,47 +311,16 @@ async function ensureTheater(target: Scenario): Promise<void> {
         sitesByTown.set(town, list);
       }
     }
-    await war.setFlags([null, ...PREF_NAMES.map((_, i) => prefFlag(i + 1))]);
-    war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
   } else {
-    await europeGame.load(target);
-    applyEuroNames();
-    const theater = europeTheater();
-    await war.setTheater(theater);
+    await war.setTheater(worldTheater(realm));
+    sitesByTown = new Map();
     // 世界の名所（欧州は範囲内のものだけ）
     const sites = await fetch(new URL("data/landmarks-world.json", document.baseURI)).then((r) => (r.ok ? r.json() : { items: [] })) as { items: [number, number, number, string, number][] };
     war.setSites(sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
-    const countries = europeGame.countries;
-    await war.setFlags([null, ...countries.map((c) => euroFlag(c.id))]);
-    war.setPrefLabels(countries.map((c) => europeGame.nameOf(c.id)));
   }
+  await war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
+  war.setPrefLabels(realm.names.map((_, i) => prefLabel(i + 1)));
   theaterLoaded = target;
-}
-
-function applyEuroNames(): void {
-  const map = euroProfiles[europeGame.scenario] ?? {};
-  europeGame.names = Object.fromEntries(Object.entries(map).filter(([, v]) => v.name).map(([k, v]) => [k, v.name]));
-}
-
-/** 欧州の状態を地図用のスナップショットへ（州＝町、国＝県として扱う） */
-function europeMapSnapshot(): MapSnapshot {
-  const countries = europeGame.countries;
-  const index = new Map(countries.map((c, i) => [c.id, i + 1]));
-  const nations = new Map(europeSnap.nations.map((n) => [n.id, n]));
-  const towns = europeGame.data.provinces.map((p) => {
-    const nation = nations.get(p.country);
-    const meta = europeGame.country(p.country);
-    return {
-      id: p.id, p: index.get(p.country) ?? 0, n: p.nameJa, o: index.get(nation?.owner ?? p.country) ?? 0,
-      lat: p.lat, lon: p.lon, tr: meta?.capProvince === p.id ? nation?.troops ?? 0 : 0,
-    };
-  });
-  return {
-    seed: europeSnap.seed, turn: europeSnap.turn, player: index.get(europeSnap.player) ?? 1, towns,
-    prefs: countries.map((c, i) => ({ id: i + 1, cap: c.capProvince, owner: index.get(nations.get(c.id)?.owner ?? c.id) ?? 0 })),
-    factions: countries.map((c, i) => ({ id: i + 1, name: europeGame.nameOf(c.id) })),
-    orders: [], self: { air: 36 },
-  };
 }
 
 // ---------- タイトルと設定 ----------
@@ -355,7 +337,7 @@ function renderTitleFlags(): void {
 }
 
 function hasSave(s: Scenario): boolean {
-  return s === "japan" ? !!engine?.hasSave() : !!europeGame.hasSave(s);
+  return !!localStorage.getItem(GameEngine.saveKeyFor(s));
 }
 
 async function renderSetup(): Promise<void> {
@@ -372,30 +354,17 @@ async function renderSetup(): Promise<void> {
   }).join("");
 
   const grid = $("#nationGrid");
-  if (setupScenario === "japan") {
-    $("#nationHeading").textContent = "都道府県を選ぶ";
-    grid.innerHTML = PREF_NAMES.map((_, i) => {
-      const id = i + 1;
-      return `<button class="nation-card${id === selectedPref ? " selected" : ""}" data-action="pickPref" data-pref="${id}">
-        ${flagImg(prefFlag(id), "", colorOf(id))}<span>${html(prefLabel(id))}</span><i class="stars">${"★".repeat(STARS[i])}</i>
-      </button>`;
-    }).join("");
-  } else {
-    $("#nationHeading").textContent = "国を選ぶ";
-    grid.innerHTML = `<p class="hint">地図を読み込んでいます…</p>`;
-    await europeGame.load(setupScenario);
-    const playable = europeGame.playable();
-    if (!playable.some((c) => c.id === selectedCountry)) selectedCountry = playable[0]?.id ?? "";
-    const size = new Map<string, number>();
-    for (const p of europeGame.data.provinces) size.set(p.country, (size.get(p.country) ?? 0) + 1);
-    grid.innerHTML = playable.map((c) => {
-      const owned = europeGame.countries.filter((x) => x.owner === c.id).reduce((n, x) => n + (size.get(x.id) ?? 0), 0);
-      const stars = owned > 60 ? 1 : owned > 15 ? 2 : 3;
-      return `<button class="nation-card${c.id === selectedCountry ? " selected" : ""}" data-action="pickCountry" data-country="${html(c.id)}">
-        ${flagImg(c.flag)}<span>${html(c.nameJa)}</span><i class="stars">${"★".repeat(stars)}</i>
-      </button>`;
-    }).join("");
-  }
+  grid.innerHTML = `<p class="hint">地図を読み込んでいます…</p>`;
+  const r = await loadRealm(setupScenario);
+  if (r.id !== setupScenario) return; // 読み込み中に別のシナリオが選ばれた
+  setRealm(r);
+  if (!r.playable.includes(selectedPref)) selectedPref = r.playable[0] ?? 1;
+  $("#nationHeading").textContent = r.id === "japan" ? "都道府県を選ぶ" : "国を選ぶ";
+  // 世界は大国から順に並べる
+  const order = r.id === "japan" ? r.playable : [...r.playable].sort((a, b) => r.startTowns[b - 1] - r.startTowns[a - 1]);
+  grid.innerHTML = order.map((id) => `<button class="nation-card${id === selectedPref ? " selected" : ""}" data-action="pickPref" data-pref="${id}">
+      ${flagImg(prefFlag(id), "", colorOf(id))}<span>${html(prefLabel(id))}</span><i class="stars">${"★".repeat(r.stars[id - 1])}</i>
+    </button>`).join("");
   renderNationDetail();
 }
 
@@ -404,40 +373,27 @@ function choiceRow(action: string, values: number[], names: Record<number, strin
 }
 
 function renderNationDetail(): void {
-  let head = "";
-  let facts = "";
-  if (setupScenario === "japan") {
-    const towns = snap?.towns.filter((t) => t.p === selectedPref).length ?? 0;
-    head = `${flagImg(prefFlag(selectedPref), "flag-hero", colorOf(selectedPref))}
-      <h3>${html(prefLabel(selectedPref))}</h3><p class="official">${html(PREF_NAMES[selectedPref - 1])}知事として天下を目指す</p>`;
-    facts = `<dl class="facts"><dt>市区町村</dt><dd>${towns}</dd><dt>難しさ</dt><dd>${"★".repeat(STARS[selectedPref - 1])}</dd></dl>`;
-  } else {
-    const c = europeGame.country(selectedCountry);
-    if (!c) {
-      $("#nationDetail").innerHTML = "";
-      return;
-    }
-    const provinces = europeGame.data.provinces.filter((p) => p.country === c.id);
-    const subjects = europeGame.countries.filter((x) => x.owner === c.id && x.id !== c.id);
-    head = `${flagImg(c.flag, "flag-hero")}
-      <h3>${html(c.nameJa)}</h3><p class="official">${html(c.name)}</p>`;
-    facts = `<dl class="facts">
-      <dt>州</dt><dd>${provinces.length}</dd>
-      ${subjects.length ? `<dt>支配下</dt><dd>${subjects.map((s) => `${flagImg(s.flag, "flag-inline")}${html(s.nameJa)}`).join("<br>")}</dd>` : ""}
-      ${c.party ? `<dt>与党</dt><dd>${flagImg(c.party.flag, "flag-inline", "#333")}${html(c.party.nameJa)}<small>${html(c.party.name)}</small></dd>` : ""}
-    </dl>`;
-  }
+  const id = selectedPref;
+  const meta = realm.data?.countries[id - 1];
+  const subjects = meta ? realm.data?.countries.filter((x) => x.owner === meta.id && x.id !== meta.id) ?? [] : [];
+  const head = `${flagImg(prefFlag(id), "flag-hero", colorOf(id))}
+    <h3>${html(prefLabel(id))}</h3><p class="official">${html(meta ? meta.name : `${realm.names[id - 1]}${realm.words.official}`)}</p>`;
+  const facts = `<dl class="facts"><dt>${realm.words.towns}</dt><dd>${realm.startTowns[id - 1] ?? 0}</dd><dt>難しさ</dt><dd>${"★".repeat(realm.stars[id - 1] ?? 3)}</dd>
+    ${subjects.length ? `<dt>支配下</dt><dd>${subjects.slice(0, 12).map((x) => `${flagImg(x.flag, "flag-inline")}${html(x.nameJa)}`).join("<br>")}${subjects.length > 12 ? `<br>ほか${subjects.length - 12}` : ""}</dd>` : ""}
+    ${meta?.party ? `<dt>与党</dt><dd>${flagImg(meta.party.flag, "flag-inline", "#333")}${html(meta.party.nameJa)}<small>${html(meta.party.name)}</small></dd>` : ""}
+  </dl>`;
   $("#nationDetail").innerHTML = `<div class="detail-head">${head}</div>${facts}
     <h4>期間</h4>${choiceRow("selectLength", [1, 2, 3], LENGTH_NAMES, selectedLength)}
     <h4>難易度</h4>${choiceRow("selectDifficulty", [0, 1, 2], DIFFICULTY_LONG, selectedDifficulty)}
     <div class="detail-actions">
-      <button class="primary big" data-action="start"${engineReady ? "" : " disabled"}>${setupScenario === "japan" ? "この県で始める" : "この国で始める"}</button>
+      <button class="primary big" data-action="start"${engineReady ? "" : " disabled"}>${realm.words.start}</button>
       ${hasSave(setupScenario) ? `<button data-action="continue" data-scenario="${setupScenario}">つづきから</button>` : ""}
     </div>`;
 }
 
 function showScreen(id: "title" | "setup" | "app"): void {
   for (const s of ["title", "setup", "app"]) $(`#${s}`).classList.toggle("hidden", s !== id);
+  if (id === "title") $("#continueMenuBtn").toggleAttribute("disabled", !SCENARIOS.some((s) => hasSave(s.id)));
   if (id === "app") requestAnimationFrame(() => war.resize());
 }
 
@@ -451,7 +407,7 @@ interface Res {
 
 function renderTopbar(flag: string | null, color: string, name: string, sub: string, res: Res[], date: string, done: boolean): void {
   $("#hud").innerHTML = `
-    <button class="nation-plate" data-action="${isEurope() ? "euroLeftTab" : "leftTab"}" data-tab="${isEurope() ? "stats" : "rank"}">
+    <button class="nation-plate" data-action="leftTab" data-tab="rank">
       ${flagImg(flag, "flag-plate", color)}
       <span><strong>${html(name)}</strong><small>${html(sub)}</small></span>
     </button>
@@ -462,7 +418,7 @@ function renderTopbar(flag: string | null, color: string, name: string, sub: str
         ? '<button class="end-turn done" data-action="showResult">決着・結果を見る</button>'
         : '<button class="end-turn" data-action="next">月を進める</button>'}
     </div>
-    <button class="menu-button" data-action="${isEurope() ? "euroLeftTab" : "leftTab"}" data-tab="menu" aria-label="メニュー">≡</button>`;
+    <button class="menu-button" data-action="leftTab" data-tab="menu" aria-label="メニュー">≡</button>`;
 }
 
 function renderHud(): void {
@@ -490,7 +446,7 @@ function renderMap(): void {
   $("#mapTitle").innerHTML = selected
     ? `${flagImg(prefFlag(selected.p), "flag-inline", colorOf(selected.p))}${html(prefLabel(selected.p))}<span>／${html(selected.n)}</span>`
     : html(prefLabel(selectedPref));
-  $("#mapFooter").textContent = selected ? `${selected.n}　人口${selected.pop.toFixed(1)}万　${NUM(selected.tr)}兵` : "市町村を選んで命令を出す";
+  $("#mapFooter").textContent = selected ? `${selected.n}　人口${selected.pop.toFixed(1)}万　${NUM(selected.tr)}兵` : `${realm.words.towns}を選んで命令を出す`;
   const rivals = snap.factions.filter((f) => f.alive && f.id !== snap.player).sort((a, b) => b.towns - a.towns).slice(0, 5);
   $("#mapLegend").innerHTML = [factionById(snap.player), ...rivals]
     .map((f) => `<span class="legend-item">${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}<b>${f.towns}</b></span>`)
@@ -502,7 +458,7 @@ function advice(): string {
   const self = snap.self;
   const tips: string[] = [];
   const cut = snap.towns.filter((t) => t.o === snap.player && t.sc).length;
-  if (cut > 0) tips.push(`補給が途切れた町が${cut}あり、兵が飢えている。補給拠点を置くか、県庁とつなぎ直す。`);
+  if (cut > 0) tips.push(`補給が途切れた町が${cut}あり、兵が飢えている。補給拠点を置くか、${realm.words.capital}とつなぎ直す。`);
   if (self.budget < 60) tips.push("財源が苦しい。商業都市を優先して内政を回す。");
   if (self.support < 55) tips.push("支持が低下している。祭りと勝戦で民心を戻す。");
   if (snap.orders.length > 0) tips.push(`出陣中 ${snap.orders.length} 件。補給線が切れていないか確かめる。`);
@@ -533,7 +489,7 @@ function renderRankPanel(): string {
       <td class="num">${f.towns}</td><td class="num">${NUM(f.troops)}</td></tr>`;
   }).join("");
   return `<div class="panel-section"><h3>列強順位</h3>
-    <table class="table"><thead><tr><th>#</th><th>勢力</th><th>町</th><th>兵</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <table class="table"><thead><tr><th>#</th><th>勢力</th><th>${realm.words.town}</th><th>兵</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function renderDiplomacyPanel(): string {
@@ -630,37 +586,20 @@ function renderResearchPanel(): string {
 
 function renderFlagPanel(): string {
   const profile = prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref);
-  const options = PREF_NAMES.map((_, i) => `<option value="${i + 1}"${i + 1 === selectedPref ? " selected" : ""}>${html(prefLabel(i + 1))}</option>`).join("");
+  const options = realm.names.map((_, i) => `<option value="${i + 1}"${i + 1 === selectedPref ? " selected" : ""}>${html(prefLabel(i + 1))}</option>`).join("");
   return `<div class="panel-section"><h3>国名と旗</h3>
     <label class="field">対象<select id="prefProfileSelect">${options}</select></label>
     <div class="flag-showcase">${flagImg(prefFlag(selectedPref), "flag-hero", colorOf(selectedPref))}
       <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・旗印・歴史の旗）</button></div>
     <div class="pref-editor">
-      <label>名前<input id="prefNameInput" maxlength="12" value="${html(profile.name)}"></label>
+      <label>名前<input id="prefNameInput" maxlength="24" value="${html(profile.name)}"></label>
       <label>名前に添える印（絵文字など）<input id="prefFlagInput" maxlength="8" value="${html(profile.flag)}" placeholder="なし"></label>
     </div>
     <div class="row">
       <button class="primary" data-action="savePrefProfile">名前を反映</button>
-      <button data-action="resetPrefFlag"${profile.img ? "" : " disabled"}>元の県旗に戻す</button>
-      <button data-action="resetPrefProfile">この県を戻す</button>
+      <button data-action="resetPrefFlag"${profile.img ? "" : " disabled"}>元の${realm.words.unit}旗に戻す</button>
+      <button data-action="resetPrefProfile">この${realm.words.unit}を戻す</button>
       <button data-action="resetAllPrefProfiles">すべて戻す</button>
-    </div>
-    <p class="hint">この端末だけの表示設定で、セーブには含まれない。</p></div>`;
-}
-
-function renderEuroIdentityPanel(): string {
-  const id = identityCountry || europeSnap.player;
-  const options = europeGame.countries.map((c) => `<option value="${html(c.id)}"${c.id === id ? " selected" : ""}>${html(europeGame.nameOf(c.id))}</option>`).join("");
-  const profile = euroProfile(id);
-  return `<div class="panel-section"><h3>国名と国旗</h3>
-    <label class="field">対象<select id="euroIdentitySelect">${options}</select></label>
-    <div class="flag-showcase">${flagImg(euroFlag(id), "flag-hero", euroColor(id))}
-      <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・旗印・歴史の旗）</button></div>
-    <div class="pref-editor"><label>国名<input id="euroNameInput" maxlength="24" value="${html(europeGame.nameOf(id))}"></label></div>
-    <div class="row">
-      <button class="primary" data-action="saveEuroName">国名を反映</button>
-      <button data-action="resetEuroFlag"${profile?.img ? "" : " disabled"}>元の旗に戻す</button>
-      <button data-action="resetEuroProfile">この国を戻す</button>
     </div>
     <p class="hint">この端末だけの表示設定で、セーブには含まれない。</p></div>`;
 }
@@ -676,13 +615,12 @@ interface FlagTemplate {
 }
 let templates: FlagTemplate[] | null = null;
 let flagKind = "すべて";
-let identityCountry = "";
 
 async function loadTemplates(): Promise<FlagTemplate[]> {
   if (templates) return templates;
   const res = await fetch(new URL("data/templates.json", document.baseURI));
   const data = res.ok ? ((await res.json()) as { templates: FlagTemplate[] }) : { templates: [] };
-  const prefs = PREF_NAMES.map((name, i) => ({ src: realPrefFlag(i + 1) ?? "", name: `${name}の県旗`, kind: "都道府県旗", era: "現代" })).filter((t) => t.src);
+  const prefs = PREF_NAMES.map((name, i) => ({ src: flagsData.japan.prefectures[i] ?? "", name: `${name}の県旗`, kind: "都道府県旗", era: "現代" })).filter((t) => t.src);
   const real = Object.entries(flagsData.credits)
     .filter(([src]) => !flagsData.japan.prefectures.includes(src))
     .map(([src, c]) => ({ src, name: c.file.replace(/\.svg$/i, "").replace(/^Flag of /, "").replace(/_/g, " "), kind: src.startsWith("flags/iso-") ? "国旗" : "国旗・州旗・党旗", era: "" }));
@@ -727,21 +665,14 @@ async function openFlagPicker(): Promise<void> {
 function pickFlag(src: string): void {
   const safe = safeFlagPath(src);
   if (!safe) return;
-  if (isEurope()) {
-    const id = identityCountry || europeSnap.player;
-    const scen = europeGame.scenario;
-    euroProfiles[scen] ??= {};
-    euroProfiles[scen][id] = { name: euroProfiles[scen][id]?.name ?? "", img: safe };
-    applyEuroProfiles();
-  } else {
-    prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: safe };
-    applyPrefProfiles();
-  }
+  prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: safe };
+  applyPrefProfiles();
   hideModal();
 }
 
 function renderLeft(): void {
-  $("#leftTabs").innerHTML = LEFT_TABS.map((tab) => `<button class="${tab.id === leftTab ? "selected" : ""}" data-action="leftTab" data-tab="${tab.id}">${tab.label}</button>`).join("");
+  // 名産は日本だけ
+  $("#leftTabs").innerHTML = LEFT_TABS.filter((tab) => tab.id !== "brand" || realm.id === "japan").map((tab) => `<button class="${tab.id === leftTab ? "selected" : ""}" data-action="leftTab" data-tab="${tab.id}">${tab.label}</button>`).join("");
   const renderers: Record<string, () => string> = {
     news: renderNewsPanel, report: renderReportPanel, rank: renderRankPanel, diplo: renderDiplomacyPanel,
     talent: renderTalentPanel, brand: renderBrandPanel, research: renderResearchPanel, flag: renderFlagPanel, menu: renderMenuPanel,
@@ -785,13 +716,13 @@ function renderEstimate(): string {
 function renderRight(): void {
   const t = townById(selectedTown);
   if (!t) {
-    $("#rightPanel").innerHTML = "<p class='hint'>地図の市町村を選ぶ。</p>";
+    $("#rightPanel").innerHTML = `<p class='hint'>地図の${realm.words.towns}を選ぶ。</p>`;
     return;
   }
   const owner = factionById(t.o);
   const own = t.o === snap.player;
   const badges: string[] = [];
-  if (t.cp) badges.push(`<span class="badge red">県庁</span>`);
+  if (t.cp) badges.push(`<span class="badge red">${realm.words.capital}</span>`);
   if (t.po) badges.push(`<span class="badge blue">港</span>`);
   if (t.fo) badges.push(`<span class="badge">陣 ×${t.fo}</span>`);
   if (t.sc) badges.push(`<span class="badge red">補給線なし（攻め-20%）</span>`);
@@ -879,212 +810,7 @@ function renderRight(): void {
     ${commands}
     ${(sitesByTown.get(t.id)?.length ?? 0) > 0 ? `<div class="panel-section"><h3>名所<small>${sitesByTown.get(t.id)?.length}</small></h3>
       <ul class="site-list">${(sitesByTown.get(t.id) ?? []).slice(0, 40).map(([type, name]) => `<li><em>${html(type)}</em>${html(name)}</li>`).join("")}</ul></div>` : ""}
-    <div class="panel-section"><h3>${html(prefLabel(t.p))}の市町村<small>${list.length}</small></h3><div class="town-list">${townList}</div></div>`;
-}
-
-// ---------- 欧州 ----------
-const euroNation = (id: string) => europeSnap.nations.find((n) => n.id === id);
-const euroOwnedCount = (): number => europeSnap.nations.filter((n) => n.owner === europeSnap.player).length;
-const euroFlag = (id: string): string | null => euroProfile(id)?.img || (europeGame.country(id)?.flag ?? null);
-const euroColor = (id: string): string => colorOf(europeGame.indexOf(id) + 1);
-
-function prepareEuropeAttack(): void {
-  const target = euroNation(selectedCountry);
-  if (!target || target.owner === europeSnap.player) {
-    europeAttackFrom = -1;
-    return;
-  }
-  const candidates = europeSnap.nations
-    .map((nation, index) => ({ nation, index }))
-    .filter(({ nation }) => nation.owner === europeSnap.player && europeGame.adjacent(nation.id, target.id))
-    .sort((a, b) => b.nation.troops - a.nation.troops);
-  if (!candidates.some((c) => c.index === europeAttackFrom)) europeAttackFrom = candidates[0]?.index ?? -1;
-}
-
-function renderEuropeEstimate(value?: number): string {
-  const targetIndex = europeGame.indexOf(selectedCountry);
-  if (europeAttackFrom < 0 || targetIndex < 0) return "<div class='estimate'>接している自領がない。</div>";
-  const troops = value ?? Number(document.querySelector<HTMLInputElement>("#europeTroopsRange")?.value ?? 0);
-  const odds = europeGame.odds(europeAttackFrom, targetIndex, troops);
-  if (!odds.ok) return "<div class='estimate'>国境が接していない。</div>";
-  return `<div class="estimate"><div class="odds-bar"><i style="width:${Number(odds.odds)}%"></i><b>${html(odds.label)} ${odds.odds}%</b></div>
-    <div class="hint">送れる兵の上限 ${NUM(odds.max)}。攻撃はすぐに決着する。</div></div>`;
-}
-
-function renderEuropeHud(): void {
-  const me = europeGame.country(europeSnap.player);
-  const owned = europeSnap.nations.filter((n) => n.owner === europeSnap.player);
-  const troops = owned.reduce((s, n) => s + n.troops, 0);
-  const stability = owned.length ? owned.reduce((s, n) => s + n.stability, 0) / owned.length : 0;
-  const industry = owned.reduce((s, n) => s + n.industry, 0);
-  renderTopbar(euroFlag(europeSnap.player), euroColor(europeSnap.player), europeGame.nameOf(europeSnap.player), me?.party ? me.party.nameJa : DIFFICULTY_LONG[europeSnap.difficulty], [
-
-    { icon: "sword", label: "兵力", value: NUM(troops) },
-    { icon: "factory", label: "工業", value: String(industry) },
-    { icon: "shield", label: "安定", value: `${Math.round(stability)}%`, cls: stability < 40 ? "warn" : "good" },
-    { icon: "hourglass", label: "行動力", value: `${europeSnap.ap}/${europeSnap.apMax}`, cls: "ap" },
-    { icon: "map", label: "支配国", value: `${euroOwnedCount()}/${europeSnap.nations.length}` },
-  ], `${europeSnap.year}年<b>${europeSnap.month}</b>月`, europeSnap.result !== 0);
-  $("#bottomInfo").innerHTML = `<span class="log-stamp">${europeSnap.year}年${europeSnap.month}月</span>${html(europeSnap.msg)}`;
-}
-
-function renderEuropeMap(): void {
-  const capital = europeGame.country(selectedCountry)?.capProvince ?? -1;
-  const province = selectedProvince >= 0 ? europeGame.data.provinces[selectedProvince] : undefined;
-  war.update(europeMapSnapshot(), province?.country === selectedCountry ? selectedProvince : capital);
-  const owner = euroNation(selectedCountry)?.owner ?? selectedCountry;
-  war.setFlagLabel("", euroColor(owner), europeGame.indexOf(owner) + 1);
-  const c = europeGame.country(selectedCountry);
-  $("#mapTitle").innerHTML = c ? `${flagImg(euroFlag(c.id), "flag-inline")}${html(europeGame.nameOf(c.id))}${province?.country === c.id ? `<span>／${html(province.nameJa)}</span>` : ""}` : "欧州";
-  const n = euroNation(selectedCountry);
-  $("#mapFooter").textContent = n ? `${europeGame.nameOf(selectedCountry)}　支配 ${europeGame.nameOf(n.owner)}　${NUM(n.troops)}兵` : "国境を選んで命令を出す";
-  const powers = new Map<string, number>();
-  for (const nation of europeSnap.nations) powers.set(nation.owner, (powers.get(nation.owner) ?? 0) + 1);
-  const top = [...powers.entries()].sort((a, b) => Number(b[0] === europeSnap.player) - Number(a[0] === europeSnap.player) || b[1] - a[1]).slice(0, 6);
-  $("#mapLegend").innerHTML = top.map(([id, count]) => `<span class="legend-item">${flagImg(euroFlag(id), "flag-inline", euroColor(id))}${html(europeGame.nameOf(id))}<b>${count}</b></span>`).join("");
-}
-
-function renderEuropeLeft(): void {
-  $("#leftTabs").innerHTML = EUROPE_LEFT_TABS.map((tab) => `<button class="${tab.id === europeLeftTab ? "selected" : ""}" data-action="euroLeftTab" data-tab="${tab.id}">${tab.label}</button>`).join("");
-  if (europeLeftTab === "stats") {
-    const rows = europeSnap.nations.slice().sort((a, b) => b.troops - a.troops).map((n) => `<button class="${n.id === selectedCountry ? "selected" : ""}" data-action="euroSelect" data-country="${html(n.id)}">
-        <span>${flagImg(euroFlag(n.id), "flag-inline")}${html(europeGame.nameOf(n.id))}</span>
-        <span>${n.owner !== n.id ? `${flagImg(euroFlag(n.owner), "flag-inline")}` : ""}${NUM(n.troops)}</span></button>`).join("");
-    $("#leftPanel").innerHTML = `<div class="panel-section"><h3>列強の戦力</h3><div class="town-list">${rows}</div></div>`;
-    return;
-  }
-  if (europeLeftTab === "identity") {
-    $("#leftPanel").innerHTML = renderEuroIdentityPanel();
-    return;
-  }
-  if (europeLeftTab === "news") {
-    const news = europeSnap.news.slice(0, 20).map((item) => `<li><em>${item.turn}ヶ月目</em>${html(item.text)}</li>`).join("");
-    $("#leftPanel").innerHTML = `<div class="panel-section"><h3>戦線の報せ</h3><ul class="news-list">${news}</ul></div>`;
-    return;
-  }
-  $("#leftPanel").innerHTML = `<div class="panel-section"><h3>記録</h3>
-    <div class="stack">
-      <button data-action="euroSaveLocal">この端末にセーブ</button>
-      <button data-action="euroLoadLocal">セーブを読み込む</button>
-      <button data-action="euroExport">セーブを書き出す</button>
-      <button data-action="importSave">セーブを読み込む（ファイル）</button>
-      <button data-action="credits">旗と地図の出典</button>
-      ${offlineButton()}
-      <button data-action="restart" class="danger">タイトルへ戻る</button>
-    </div><p class="hint">シナリオごとに別々に保存される。</p></div>
-    ${renderAudioSettings()}
-    <div class="panel-section"><h3>地図</h3><p class="hint">${europeGame.data.meta.sources.map(html).join("<br>")}</p></div>`;
-}
-
-function renderEuropeRight(): void {
-  const nation = euroNation(selectedCountry);
-  const c = europeGame.country(selectedCountry);
-  if (!nation || !c) {
-    $("#rightPanel").innerHTML = "<p class='hint'>地図から州を選ぶ。</p>";
-    return;
-  }
-  const province = selectedProvince >= 0 ? europeGame.data.provinces[selectedProvince] : undefined;
-  const ownerMeta = europeGame.country(nation.owner);
-  const index = europeGame.indexOf(nation.id);
-  const own = nation.owner === europeSnap.player;
-  let commands = "";
-  if (own) {
-    commands = `<div class="panel-section"><h3>内政・軍令<small>行動力1</small></h3>
-      <div class="command-grid">
-        <button class="cmd" data-action="euroCmd" data-kind="0" data-a="${index}">経済投資<small>経済+1</small></button>
-        <button class="cmd" data-action="euroCmd" data-kind="1" data-a="${index}">民心安定<small>安定+8</small></button>
-        <button class="cmd" data-action="euroCmd" data-kind="2" data-a="${index}">動員<small>兵を増やす</small></button>
-      </div></div>`;
-  } else {
-    const sources = europeSnap.nations.map((source, sourceIndex) => ({ source, sourceIndex }))
-      .filter(({ source }) => source.owner === europeSnap.player && europeGame.adjacent(source.id, nation.id));
-    const options = sources.map(({ source, sourceIndex }) => `<option value="${sourceIndex}"${sourceIndex === europeAttackFrom ? " selected" : ""}>${html(europeGame.nameOf(source.id))}（${NUM(source.troops)}兵）</option>`).join("");
-    const from = sources.find(({ sourceIndex }) => sourceIndex === europeAttackFrom)?.source;
-    const max = Math.max(100, Math.floor(from?.troops ?? 100));
-    const value = Math.max(100, Math.floor(max * 0.7));
-    commands = `<div class="panel-section"><h3>国境攻撃<small>行動力不要</small></h3>
-      ${sources.length
-        ? `<label class="field">出撃元<select id="europeFrom">${options}</select></label>
-           <div class="row"><span>兵</span><input id="europeTroopsRange" class="grow" type="range" min="100" max="${max}" step="100" value="${value}" /><b id="europeTroopsValue">${NUM(value)}</b></div>
-           <div id="europeEstimateBox">${renderEuropeEstimate(value)}</div>
-           <div class="row"><button class="primary grow" data-action="euroAttack" data-from="${europeAttackFrom}">${icon("sword")}攻撃する</button></div>`
-        : "<p>この国へ攻め込める自領がない。</p>"}</div>`;
-  }
-  const provinceBlock = province && province.country === c.id
-    ? `<div class="panel-section province-head">
-        ${flagImg(province.flag ?? euroFlag(c.id), "flag-banner")}
-        <div><strong>${html(province.nameJa)}</strong><span>${province.flag ? "州旗" : "州"}・${html(europeGame.nameOf(c.id))}</span></div>
-      </div>`
-    : "";
-  const provinces = europeGame.data.provinces.filter((p) => p.country === c.id);
-  const provinceList = provinces.slice(0, 120).map((p) => `<button class="${p.id === selectedProvince ? "selected" : ""}" data-action="euroProvince" data-province="${p.id}">
-    <span>${flagImg(p.flag, "flag-inline", euroColor(c.id))}${html(p.nameJa)}</span></button>`).join("");
-  $("#rightPanel").innerHTML = `${provinceBlock}
-    <div class="panel-section nation-block">
-      ${flagImg(euroFlag(c.id), "flag-hero")}
-      <h3 class="nation-name">${html(europeGame.nameOf(c.id))}</h3><p class="official">${html(c.name)}</p>
-      ${nation.owner !== nation.id ? `<div class="owner-row">${flagImg(euroFlag(nation.owner), "flag-inline")}支配：<b>${html(europeGame.nameOf(ownerMeta?.id ?? nation.owner))}</b></div>` : ""}
-      ${c.party ? `<div class="party-row">${flagImg(c.party.flag, "flag-party", "#2a2a2a")}<div><small>与党</small><b>${html(c.party.nameJa)}</b><i>${html(c.party.name)}</i></div></div>` : ""}
-      <dl class="kv">
-        <dt>兵</dt><dd>${NUM(nation.troops)}</dd>
-        <dt>経済・工業</dt><dd>${nation.economy}・${nation.industry}</dd>
-        <dt>安定度</dt><dd>${Math.round(nation.stability)}%</dd>
-        <dt>州</dt><dd>${provinces.length}</dd>
-      </dl>
-    </div>
-    ${commands}
-    <div class="panel-section"><h3>州<small>${provinces.length}</small></h3><div class="town-list">${provinceList}</div></div>`;
-}
-
-function renderEuropeAll(): void {
-  if (!europeSnap) return;
-  europeSnap.selected = selectedCountry;
-  renderEuropeHud();
-  renderEuropeMap();
-  renderEuropeLeft();
-  prepareEuropeAttack();
-  renderEuropeRight();
-}
-
-/** 今月の史実イベントを出す。決断待ちがあれば選択ボタン付き。出したら true */
-function showEuropeEvents(report = ""): boolean {
-  const ids = europeSnap.events ?? [];
-  if (!ids.length && !europeSnap.pending) return false;
-  const cards = ids.map((id) => {
-    const e = europeGame.eventInfo(id);
-    if (!e) return "";
-    const pending = europeSnap.pending === id;
-    return `<article class="event-card">
-      <header>${flagImg(euroFlag(e.actor), "flag-banner", euroColor(e.actor))}<div><small>${e.date[0]}年${e.date[1]}月・${html(europeGame.nameOf(e.actor))}</small><h3>${html(e.title)}</h3></div></header>
-      <p>${html(e.text)}</p>
-      ${pending ? `<div class="row"><button class="primary grow" data-action="euroCmd" data-kind="4" data-a="0">${html(e.choice ?? "実行する")}</button>
-        <button data-action="euroCmd" data-kind="5" data-a="0">見送る</button></div>` : ""}
-    </article>`;
-  }).join("");
-  showModal("歴史の転換点", `${cards}${report ? `<p class="cutin-line">${html(report)}</p>` : ""}`, true);
-  return true;
-}
-
-function showEuropeResult(): void {
-  play(europeSnap.result === 1 ? "victory" : "defeat");
-  const titles: Record<number, string> = { 1: "欧州制圧", 2: "戦線崩壊", 3: "期日の決着" };
-  showModal(titles[europeSnap.result] ?? "決着", `<p>${html(europeSnap.msg)}</p><button data-action="restart" class="primary">タイトルへ</button>`, true);
-}
-
-function applyEurope(next: EuropeSnapshot): void {
-  europeSnap = next;
-  selectedCountry = next.selected;
-  renderEuropeAll();
-  notifyNews(europeSnap.news, europeGame.nameOf(europeSnap.player), europeFlagFor);
-  try {
-    europeGame.saveLocal();
-  } catch {
-    // 保存できない環境でもゲームは続けられる
-  }
-  if (europeSnap.result !== 0 && europeSnap.result !== lastResult) {
-    lastResult = europeSnap.result;
-    showEuropeResult();
-  }
+    <div class="panel-section"><h3>${html(prefLabel(t.p))}の${realm.words.towns}<small>${list.length}</small></h3><div class="town-list">${townList}</div></div>`;
 }
 
 function downloadJson(data: unknown, name: string): void {
@@ -1126,32 +852,19 @@ function notifyNews(news: { turn: number; text: string; kind?: number }[], myNam
 }
 
 /** 報せの文に最初に出てくる勢力の旗 */
-function japanFlagFor(text: string): string | null {
+/** 報せの文に最初に出てくる勢力の旗 */
+function flagFor(text: string): string | null {
   let best = -1;
   let at = Infinity;
-  PREF_NAMES.forEach((name, i) => {
+  realm.names.forEach((name, i) => {
     const k = text.indexOf(name);
     if (k >= 0 && k < at) { at = k; best = i + 1; }
   });
   return best > 0 ? prefFlag(best) : null;
 }
 
-function europeFlagFor(text: string): string | null {
-  let best = "";
-  let at = Infinity;
-  for (const c of europeGame.countries) {
-    const k = text.indexOf(europeGame.nameOf(c.id));
-    if (k >= 0 && k < at) { at = k; best = c.id; }
-  }
-  return best ? euroFlag(best) : null;
-}
-
 // ---------- 全体 ----------
 function renderAll(): void {
-  if (isEurope()) {
-    renderEuropeAll();
-    return;
-  }
   if (!snap) return;
   const key = `${snap.towns.length}:${snap.player}`;
   if (key !== townIndexKey) {
@@ -1173,7 +886,7 @@ function renderAll(): void {
 function apply(next: Snapshot): void {
   snap = next;
   renderAll();
-  notifyNews(snap.news, PREF_NAMES[snap.player - 1], japanFlagFor); // 報せは元の県名で書かれる
+  notifyNews(snap.news, realm.names[snap.player - 1], flagFor); // 報せは元の名前で書かれる
   try {
     engine.saveLocal();
   } catch {
@@ -1187,10 +900,11 @@ function apply(next: Snapshot): void {
 
 function showResult(): void {
   play(snap.result === 1 || (snap.result === 3 && snap.rank === 1) ? "victory" : "defeat");
-  const titles: Record<number, string> = { 1: "天下統一", 2: "天下取りの終わり", 3: "年代の決着" };
+  const japanese = realm.id === "japan";
+  const titles: Record<number, string> = { 1: japanese ? "天下統一" : "覇権確立", 2: japanese ? "天下取りの終わり" : "国家の終わり", 3: "年代の決着" };
   const bodies: Record<number, string> = {
-    1: "47都道府県をひとつにまとめた。日本の主はあなただ。",
-    2: snap.self.towns === 0 ? "すべての町を失った。" : "知事選に落ちた。民の心を取り戻せなかった。",
+    1: japanese ? "47都道府県をひとつにまとめた。日本の主はあなただ。" : "すべての地域を手中に収めた。世界の主はあなただ。",
+    2: snap.self.towns === 0 ? `すべての${realm.words.town}を失った。` : `${realm.words.election}に敗れた。民の心を取り戻せなかった。`,
     3: `${snap.rank}位で年代を終えた。増やした町の数が評価される。`,
   };
   showModal(titles[snap.result], `<p>${bodies[snap.result]}</p><p class="hint">${html(snap.msg)}</p>
@@ -1277,62 +991,81 @@ async function enterGame(target: Scenario, boot: () => void): Promise<void> {
   document.querySelector("#toasts")?.replaceChildren();
   showScreen("app");
   setMobilePanel("map");
-  $("#app").dataset.mode = target === "japan" ? "japan" : "europe";
   $("#bottomInfo").textContent = "地図を構築しています…";
-  scenario = target;
   await ensureTheater(target);
   lastResult = 0;
   boot();
   renderAll();
-  if (target === "japan") notifyNews(snap.news, "", japanFlagFor, true);
-  else notifyNews(europeSnap.news, "", europeFlagFor, true);
+  notifyNews(snap.news, "", flagFor, true);
 }
 
-async function startJapan(seed: number): Promise<void> {
-  await enterGame("japan", () => {
+async function startGame(seed: number): Promise<void> {
+  engine = await engineFor(realm.id);
+  await enterGame(realm.id, () => {
     snap = engine.boot(seed, selectedPref, selectedDifficulty, selectedLength);
     selectedTown = snap.prefs[selectedPref - 1].cap;
-    adjacencyCache.clear();
-    reachCache.clear();
   });
   war.focusTown(selectedTown);
-}
-
-async function startEurope(target: EuropeScenario, seed: number): Promise<void> {
-  await europeGame.load(target);
-  const index = europeGame.indexOf(selectedCountry);
-  if (index < 0) throw new Error("国が見つからない");
-  await enterGame(target, () => {
-    europeSnap = europeGame.boot(seed, index, selectedDifficulty, selectedLength);
-    selectedProvince = -1;
-  });
-  war.focusTown(europeGame.country(selectedCountry)?.capProvince ?? 0);
-  showEuropeEvents();
+  const events = runHistory();
+  if (events.length) showEvents(events);
 }
 
 async function continueGame(target: Scenario): Promise<void> {
   hideModal();
-  if (target === "japan") {
-    const saved = engine.hasSave();
-    if (!saved) return;
-    await enterGame("japan", () => {
-      snap = engine.replay(saved);
-      selectedPref = snap.player;
-      selectedTown = snap.prefs[snap.player - 1].cap;
-      adjacencyCache.clear();
-    });
-    war.focusTown(selectedTown);
-    return;
-  }
-  await europeGame.load(target);
-  const saved = europeGame.hasSave(target);
+  setRealm(await loadRealm(target));
+  engine = await engineFor(target);
+  const saved = engine.hasSave();
   if (!saved) return;
   await enterGame(target, () => {
-    europeSnap = europeGame.replay(saved);
-    selectedCountry = europeSnap.player;
-    selectedProvince = -1;
+    snap = engine.replay(saved);
+    selectedPref = snap.player;
+    selectedTown = snap.prefs[snap.player - 1].cap;
   });
-  war.focusTown(europeGame.country(selectedCountry)?.capProvince ?? 0);
+  war.focusTown(selectedTown);
+}
+
+// ---------- 史実イベント（欧州・世界の1939年） ----------
+let pendingEvent: HistoryEvent | null = null;
+
+/** 国 id → 生きている勢力の番号（いなければ 0） */
+function factionOfId(id: string): number {
+  const i = realm.ids.indexOf(id) + 1;
+  return i > 0 && snap.factions[i - 1]?.alive ? i : 0;
+}
+
+function applyEvent(event: HistoryEvent): void {
+  let next = snap;
+  for (const c of eventCalls(event, factionOfId)) next = engine.event(c.kind, c.actor, c.target, c.value);
+  apply(next);
+}
+
+/** 今月の史実イベントを起こす。プレイヤーが当事国で選択肢があるものは決断を待つ。起きたものを返す */
+function runHistory(): HistoryEvent[] {
+  pendingEvent = null;
+  if (realm.id === "japan" || snap.result !== 0) return [];
+  const shown: HistoryEvent[] = [];
+  for (const e of dueEvents(realm.id, snap.year, snap.month)) {
+    const actor = factionOfId(e.actor);
+    if (!actor) continue;
+    shown.push(e);
+    if (actor === snap.player && e.choice) pendingEvent = e;
+    else applyEvent(e);
+  }
+  return shown;
+}
+
+function showEvents(events: HistoryEvent[], report = ""): void {
+  const cards = events.map((e) => {
+    const actor = realm.ids.indexOf(e.actor) + 1;
+    const pending = pendingEvent === e;
+    return `<article class="event-card">
+      <header>${flagImg(prefFlag(actor), "flag-banner", colorOf(actor))}<div><small>${e.date[0]}年${e.date[1]}月・${html(prefLabel(actor))}</small><h3>${html(e.title)}</h3></div></header>
+      <p>${html(e.text)}</p>
+      ${pending ? `<div class="row"><button class="primary grow" data-action="eventChoice" data-accept="1">${html(e.choice ?? "実行する")}</button>
+        <button data-action="eventChoice" data-accept="0">見送る</button></div>` : ""}
+    </article>`;
+  }).join("");
+  showModal("歴史の転換点", `${cards}${report ? `<p class="cutin-line">${html(report)}</p>` : ""}`, true);
 }
 
 function setMobilePanel(panel: string): void {
@@ -1384,10 +1117,6 @@ async function handleAction(action: string, el: Element): Promise<void> {
       selectedPref = attr("data-pref");
       await renderSetup();
       break;
-    case "pickCountry":
-      selectedCountry = el.getAttribute("data-country") ?? selectedCountry;
-      await renderSetup();
-      break;
     case "selectLength":
       selectedLength = attr("data-value");
       renderNationDetail();
@@ -1398,8 +1127,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "start": {
       const seed = Math.floor(Math.random() * 1_000_000_000);
-      if (setupScenario === "japan") await startJapan(seed);
-      else await startEurope(setupScenario, seed);
+      await startGame(seed);
       break;
     }
     case "continue":
@@ -1412,57 +1140,6 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "mobilePanel":
       setMobilePanel(el.getAttribute("data-panel") ?? "map");
-      break;
-    case "euroSelect":
-      selectedCountry = el.getAttribute("data-country") ?? selectedCountry;
-      selectedProvince = -1;
-      war.focusTown(europeGame.country(selectedCountry)?.capProvince ?? 0);
-      renderAll();
-      break;
-    case "euroProvince":
-      selectedProvince = attr("data-province");
-      war.focusTown(selectedProvince);
-      renderAll();
-      break;
-    case "euroLeftTab":
-      europeLeftTab = el.getAttribute("data-tab") ?? "stats";
-      renderEuropeLeft();
-      break;
-    case "euroCmd": {
-      const kind = attr("data-kind");
-      if (kind === 4 || kind === 5) hideModal(); // 史実イベントの決断
-      applyEurope(europeGame.cmd(kind, attr("data-a"), attr("data-b"), attr("data-c")));
-      break;
-    }
-    case "euroAttack": {
-      const from = Number(el.getAttribute("data-from") ?? europeAttackFrom);
-      const troops = Number(document.querySelector<HTMLInputElement>("#europeTroopsRange")?.value ?? 0);
-      const target = selectedCountry;
-      const before = euroNation(target)?.owner;
-      applyEurope(europeGame.cmd(3, from, europeGame.indexOf(target), troops));
-      // 占領なら地図側が所有者の変化から演出する。撃退でも砲撃戦は見せる
-      if (euroNation(target)?.owner === before) {
-        const source = europeGame.country(europeGame.idAt(from))?.capProvince ?? -1;
-        war.playBattle(source, europeGame.country(target)?.capProvince ?? -1);
-      }
-      break;
-    }
-    case "euroSaveLocal":
-      europeGame.saveLocal();
-      showModal("セーブ", "<p>この端末に保存した。</p>");
-      break;
-    case "euroLoadLocal": {
-      const saved = europeGame.hasSave();
-      if (!saved) {
-        showModal("セーブ", "<p>このシナリオのセーブが見つからない。</p>");
-        break;
-      }
-      lastResult = 0;
-      applyEurope(europeGame.replay(saved));
-      break;
-    }
-    case "euroExport":
-      downloadJson(europeGame.exportSave(), `europe-${europeGame.scenario}-${europeSnap.year}${String(europeSnap.month).padStart(2, "0")}.json`);
       break;
     case "pref":
       selectedPref = attr("data-pref");
@@ -1480,8 +1157,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       war.resetView();
       break;
     case "mapFocus":
-      if (isEurope()) war.focusTown(europeGame.country(europeSnap.player)?.capProvince ?? 0);
-      else war.focusTown(snap.prefs[snap.player - 1]?.cap ?? selectedTown);
+      war.focusTown(snap.prefs[snap.player - 1]?.cap ?? selectedTown);
       break;
     case "tile": {
       const mode = el.getAttribute("data-mode") as TileMode;
@@ -1503,25 +1179,15 @@ async function handleAction(action: string, el: Element): Promise<void> {
     case "next": {
       war.nightAndDay();
       play("month");
-      if (isEurope()) {
-        const before = euroOwnedCount();
-        const report = europeGame.nextMonth();
-        applyEurope(report);
-        const gained = euroOwnedCount() - before;
-        if ((europeSnap.report || europeSnap.events?.length) && europeSnap.result === 0) {
-          await waitForBattle();
-          if (europeSnap !== report) break;
-          if (!showEuropeEvents(europeSnap.report)) {
-            showModal(`${europeSnap.year}年${europeSnap.month}月の戦報${gained > 0 ? ` ＋${gained}国` : ""}`,
-              `<p class="cutin-line">${html(europeSnap.report)}</p>`, true);
-          }
-        }
-        break;
-      }
       const previousTowns = snap.self.towns;
       apply(engine.nextMonth());
+      const events = runHistory();
       const gained = snap.self.towns - previousTowns;
-      if (snap.report && snap.result === 0) {
+      if (events.length && snap.result === 0) {
+        const report = snap;
+        await waitForBattle();
+        if (snap === report) showEvents(events, snap.report);
+      } else if (snap.report && snap.result === 0) {
         const cutin = gained > 0 || /落とし|制圧|天下/.test(snap.report);
         const report = snap;
         await waitForBattle(); // 砲撃・占領の3D演出を見せてから戦果報告を出す
@@ -1531,6 +1197,11 @@ async function handleAction(action: string, el: Element): Promise<void> {
       }
       break;
     }
+    case "eventChoice":
+      hideModal();
+      if (pendingEvent && el.getAttribute("data-accept") === "1") applyEvent(pendingEvent);
+      pendingEvent = null;
+      break;
     case "cmd":
       apply(engine.cmd(attr("data-kind"), attr("data-a"), attr("data-b"), 0));
       break;
@@ -1581,7 +1252,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     }
     case "exportSave":
-      downloadJson(engine.exportSave(), `47kokushi-${snap.year}${String(snap.month).padStart(2, "0")}.json`);
+      downloadJson(engine.exportSave(), `47kokushi-${realm.id}-${snap.year}${String(snap.month).padStart(2, "0")}.json`);
       break;
     case "importSave":
       $("#fileInput").click();
@@ -1598,15 +1269,14 @@ async function handleAction(action: string, el: Element): Promise<void> {
       applyPrefProfiles();
       break;
     case "resetAllPrefProfiles":
-      prefProfiles = PREF_NAMES.map((_, i) => defaultPrefProfile(i + 1));
+      prefProfiles = realm.names.map((_, i) => defaultPrefProfile(i + 1));
       applyPrefProfiles();
       break;
     case "closeModal":
       hideModal();
       break;
     case "showResult":
-      if (isEurope()) showEuropeResult();
-      else showResult();
+      showResult();
       break;
     case "openFlagPicker":
       await openFlagPicker();
@@ -1623,46 +1293,19 @@ async function handleAction(action: string, el: Element): Promise<void> {
       prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: "" };
       applyPrefProfiles();
       break;
-    case "saveEuroName": {
-      const id = identityCountry || europeSnap.player;
-      const scen = europeGame.scenario;
-      euroProfiles[scen] ??= {};
-      euroProfiles[scen][id] = { img: euroProfiles[scen][id]?.img ?? "", name: $<HTMLInputElement>("#euroNameInput").value.trim().slice(0, 24) };
-      applyEuroProfiles();
-      break;
-    }
-    case "resetEuroFlag":
-    case "resetEuroProfile": {
-      const id = identityCountry || europeSnap.player;
-      const current = euroProfiles[europeGame.scenario]?.[id];
-      if (current) {
-        if (action === "resetEuroFlag") current.img = "";
-        else delete euroProfiles[europeGame.scenario][id];
-      }
-      applyEuroProfiles();
-      break;
-    }
   }
 }
 
 async function main(): Promise<void> {
   war = new War3D("map", {
     onTown: (id) => {
-      if (isEurope()) {
-        const p = europeGame.data.provinces[id];
-        if (!p) return;
-        selectedProvince = id;
-        selectedCountry = p.country;
-        renderAll();
-        return;
-      }
       selectedTown = id;
       const town = snap?.towns[id];
       if (town) selectedPref = town.p;
       renderAll();
     },
     onPref: (pref) => {
-      if (!isEurope()) selectedPref = pref;
+      selectedPref = pref;
     },
   });
   war.onSound = play;
@@ -1672,12 +1315,15 @@ async function main(): Promise<void> {
     fetch(new URL("data/flags.json", document.baseURI)).then((r) => (r.ok ? (r.json() as Promise<FlagsData>) : flagsData)),
   ]);
   engine = created;
+  engines.set("japan", created);
   flagsData = flags;
   snap = engine.boot(1, selectedPref, 1, 1);
+  japan = japanRealm(PREF_NAMES.map((_, i) => snap.towns.filter((t) => t.p === i + 1).length));
+  setRealm(japan);
   engineReady = true;
   renderTitleFlags();
   setLoad("日本列島を構築しています…", 0.55);
-  $("#continueMenuBtn").toggleAttribute("disabled", !SCENARIOS.some((s) => hasSave(s.id)));
+  showScreen("title");
   // 最初の戦域は待ち時間の間に裏で用意しておく
   await ensureTheater("japan");
   setLoad("準備完了", 1);
@@ -1714,10 +1360,6 @@ document.addEventListener("input", (event) => {
     $("#troopsValue").textContent = NUM(attackTroops);
     $("#estimateBox").innerHTML = renderEstimate();
   }
-  if (target.id === "europeTroopsRange") {
-    $("#europeTroopsValue").textContent = NUM(Number(target.value));
-    $("#europeEstimateBox").innerHTML = renderEuropeEstimate();
-  }
 });
 
 document.addEventListener("change", (event) => {
@@ -1726,14 +1368,6 @@ document.addEventListener("change", (event) => {
   if (target.id === "prefProfileSelect") {
     selectedPref = Number(target.value);
     renderLeft();
-  }
-  if (target.id === "euroIdentitySelect") {
-    identityCountry = target.value;
-    renderEuropeLeft();
-  }
-  if (target.id === "europeFrom") {
-    europeAttackFrom = Number(target.value);
-    renderEuropeRight();
   }
   if (target.id === "fromTown") {
     attackFrom = Number(target.value);
@@ -1748,23 +1382,16 @@ $("#fileInput").addEventListener("change", async (event) => {
   const file = input.files?.[0];
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text()) as (SaveData & { mode?: undefined }) | EuropeSave;
-    if (!Array.isArray(data.calls)) throw new Error("形式が違う");
-    if (data.mode === "europe") {
-      const target = data.scenario ?? "1939";
-      await europeGame.load(target);
-      await enterGame(target, () => {
-        europeSnap = europeGame.replay(data);
-        selectedCountry = europeSnap.player;
-      });
-    } else {
-      if (data.version !== 1) throw new Error("形式が違う");
-      await enterGame("japan", () => {
-        snap = engine.replay(data);
-        selectedPref = snap.player;
-        selectedTown = snap.prefs[snap.player - 1].cap;
-      });
-    }
+    const data = JSON.parse(await file.text()) as SaveData;
+    if (!Array.isArray(data.calls) || data.version !== 1) throw new Error("形式が違う（旧版の欧州セーブは読み込めない）");
+    const target = (data.scenario ?? "japan") as Scenario;
+    setRealm(await loadRealm(target));
+    engine = await engineFor(target);
+    await enterGame(target, () => {
+      snap = engine.replay(data);
+      selectedPref = snap.player;
+      selectedTown = snap.prefs[snap.player - 1].cap;
+    });
     hideModal();
   } catch (error) {
     showModal("読み込み失敗", `<p>${html(String(error))}</p>`);
