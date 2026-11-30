@@ -33,9 +33,9 @@ const toLat = (z: number): number => -z / S + LAT0;
 
 // 標高：戦域ごとに読み込む（無い戦域は平ら）。高さはジオラマらしく強調する
 let DEM: { bbox: number[]; w: number; h: number; mps: number; data: Uint8Array } | null = null;
-const EXAG = 5;
-/** 陸地メッシュの三角形をこの長さ（ワールド単位）まで細かくして起伏を出す */
-const MAX_EDGE = 0.09;
+let EXAG = 5;
+/** 陸地メッシュの三角形をこの長さ（ワールド単位）まで細かくして起伏を出す（戦域の縮尺に合わせる） */
+let MAX_EDGE = 0.09;
 
 /** ワールド座標 (x, z) の地面の高さ */
 function groundY(x: number, z: number): number {
@@ -98,6 +98,10 @@ export interface Theater {
   unitBase: number;
   /** 標高グリッドのメタ情報（.json）。同じ名前の .bin に Uint8 の標高が入っている */
   dem?: string;
+  /** 起伏の強調倍率（既定 5） */
+  demExag?: number;
+  /** 都市（[経度, 緯度, 人口(万), 名前]）。あれば街並みは州ではなく実際の都市の位置に建てる */
+  cities?: string;
 }
 
 function polysOf(geometry: Geo | null): Poly[] {
@@ -767,6 +771,8 @@ export class War3D {
   /** 燃えている町 → 鎮火する時刻 */
   private burning = new Map<number, number>();
   private readonly escorts: [number, number, number][] = [];
+  /** 欧州・世界の都市（街並みの位置と人口） */
+  private cities: [number, number, number, string][] = [];
   /** 全国の名所（種類ごとのインスタンス描画） */
   private sites: { mesh: THREE.InstancedMesh; items: [number, number][] }[] = [];
   /** 名所の模型（日本の戦域だけ） */
@@ -1008,6 +1014,9 @@ export class War3D {
       theater.routes ? fetchJson<{ routes: RouteData[] }>(theater.routes) : Promise.resolve({ routes: [] as RouteData[] }),
     ]);
     DEM = null;
+    EXAG = theater.demExag ?? 5;
+    MAX_EDGE = theater.unitBase * 2;
+    this.cities = theater.cities ? (await fetchJson<{ cities: [number, number, number, string][] }>(theater.cities)).cities : [];
     if (theater.dem) {
       const [meta, bin] = await Promise.all([
         fetchJson<{ bbox: number[]; w: number; h: number; metersPerStep: number }>(theater.dem),
@@ -1939,22 +1948,28 @@ export class War3D {
     this.tankCount = this.tanks.count;
     // 街並み：人口に応じた数と高さのビル。県庁（首都）は多く高く、大都市には高層ビル。燃えている町は崩れて黒くなる
     const capitals = new Set(snap.prefs.map((p) => p.cap));
-    for (const town of snap.towns) {
-      const pop = town.pop ?? 5; // 欧州の州は人口が無いので中くらいの町として扱う
+    // 欧州・世界は実際の都市の位置に建てる（州の中心ではなく）
+    const sites = this.cities.length
+      ? this.cities.map(([lon, lat, pop], i) => ({ id: 100000 + i, lon, lat, pop }))
+      : snap.towns;
+    // ビルは街の模型なので、引いた視点でも部隊ほどは大きくしない
+    const bsize = this.unitBase * Math.min(this.unitScale, 2.2);
+    for (const town of sites) {
+      const pop = town.pop ?? 5;
       const cap = capitals.has(town.id);
       const n = Math.min(cap ? 14 : 9, Math.max(1, Math.round(pop / 4) + (cap ? 4 : 0)));
       const x0 = px(town.lon), z0 = pz(town.lat);
       const ruined = this.burning.has(town.id);
       for (let i = 0; i < n; i++) {
         const a = hash(town.id * 17 + i) * Math.PI * 2;
-        const r = (0.5 + hash(town.id * 5 + i) * (0.6 + n * 0.12)) * size;
+        const r = (0.5 + hash(town.id * 5 + i) * (0.6 + n * 0.12)) * bsize;
         const tall = pop > 40 && hash(town.id + i * 3) > 0.6 ? 2.5 + hash(i * 7 + town.id) * 3 : 0;
-        const h = (0.35 + hash(town.id * 3 + i) * Math.min(1.6, pop / 12) + tall) * size * (cap ? 1.3 : 1) * (ruined ? 0.3 : 1);
-        const bx = x0 + Math.cos(a) * r - size * 1.2, bz = z0 + Math.sin(a) * r;
+        const h = (0.35 + hash(town.id * 3 + i) * Math.min(1.6, pop / 12) + tall) * bsize * (cap ? 1.3 : 1) * (ruined ? 0.3 : 1);
+        const bx = x0 + Math.cos(a) * r - bsize * 1.2, bz = z0 + Math.sin(a) * r;
         const shade = ruined ? "#3a3632" : ["#ffffff", "#e8e2d6", "#d6dde4", "#f2ebe0"][(town.id + i) % 4];
         const i2 = this.buildings.push(bx, groundY(bx, bz), bz, a, 1, shade, 0);
         if (i2 < 0) break;
-        const wide = size * (0.25 + hash(i + town.id * 11) * 0.25) * (tall ? 1.1 : 1);
+        const wide = bsize * (0.25 + hash(i + town.id * 11) * 0.25) * (tall ? 1.1 : 1);
         this.buildings.mesh.setMatrixAt(i2, new THREE.Matrix4().compose(
           new THREE.Vector3(bx, groundY(bx, bz), bz),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(ruined ? (hash(i + 7) - 0.5) * 0.5 : 0, a, 0)),

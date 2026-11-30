@@ -31,6 +31,9 @@
 - 旗：npm の `region-flags`（パブリックドメイン確認済み）と、Wikimedia Commons の静的ファイル（一度だけ取り込んでリポジトリに同梱）。ファイルごとの出典は `public/data/flags.json`、ゲーム内の「旗と地図の出典」で一覧できます。
 - 鉄道：国土数値情報 鉄道データ N02-23（国土交通省、CC BY 4.0）のJR在来線・新幹線を簡略化（`scripts/build-rail.mjs`）。高速道路は県庁所在地を結ぶ自作の概略線。
 - 地形：国土地理院 標高タイル（DEM、ズーム7）を0.02度間隔のグリッドにして同梱（`scripts/build-dem.mjs`）。起伏は約5倍に強調。
+- 欧州・世界の地形：Mapzen Terrain Tiles（Terrarium 形式、SRTM・GMTED2010・ETOPO1 ほか）を一度だけ取り込みグリッド化（`scripts/build-dem-world.mjs`）。
+- 欧州・世界の都市と鉄道：Natural Earth 10m populated places / railroads（パブリックドメイン、`scripts/build-world-extras.mjs`）。世界の名所は手で選んだ61か所。
+- 全国の名所：国土数値情報 観光資源 P12-14（国土交通省）の13,290件を名称で種類分け（`scripts/build-landmarks.mjs`）。
 
 ### 1939年の地図の作り方
 

@@ -268,9 +268,15 @@ function adjacentTown(a: TownView, b: TownView): boolean {
 function europeTheater(): Theater {
   const topology = europeGame.data.topology as Theater["topology"];
   if (europeGame.scenario.startsWith("world")) {
-    return { id: europeGame.scenario, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5 };
+    return {
+      id: europeGame.scenario, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5,
+      dem: "data/dem-world.json", demExag: 10, routes: "data/rail-world.json", cities: "data/cities-world.json",
+    };
   }
-  return { id: europeGame.scenario, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16 };
+  return {
+    id: europeGame.scenario, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16,
+    dem: "data/dem-europe.json", demExag: 6, routes: "data/rail-europe.json", cities: "data/cities-europe.json",
+  };
 }
 
 /** 全国の名所（観光資源）：町ID → [種類, 名称] */
@@ -296,7 +302,11 @@ async function ensureTheater(target: Scenario): Promise<void> {
   } else {
     await europeGame.load(target);
     applyEuroNames();
-    await war.setTheater(europeTheater());
+    const theater = europeTheater();
+    await war.setTheater(theater);
+    // 世界の名所（欧州は範囲内のものだけ）
+    const sites = await fetch(new URL("data/landmarks-world.json", document.baseURI)).then((r) => (r.ok ? r.json() : { items: [] })) as { items: [number, number, number, string, number][] };
+    war.setSites(sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
     const countries = europeGame.countries;
     await war.setFlags([null, ...countries.map((c) => euroFlag(c.id))]);
     war.setPrefLabels(countries.map((c) => europeGame.nameOf(c.id)));
@@ -1212,6 +1222,7 @@ async function showCredits(): Promise<void> {
       <li>日本：国土交通省 国土数値情報 行政区域データ（N03、CC BY 4.0）。人口は総務省 国勢調査（machi-report 整理）。</li>
       <li>欧州 1939年：CShapes 2.0（Schvitz, Rüegger, Girardin, Cederman, Weidmann, Gleditsch, CC BY-NC-SA 4.0）。オストマルク、ベーメン・メーレン保護領、スロバキア、カルパト・ウクライナ、メーメル地方の帰属は1939年9月1日時点に合わせて分割。この派生データも CC BY-NC-SA 4.0。</li>
       <li>欧州の州と現代の国境：Natural Earth 10m（パブリックドメイン）。</li>
+      <li>欧州・世界の地形：Mapzen Terrain Tiles（SRTM, GMTED2010, ETOPO1 ほか）。都市・鉄道：Natural Earth 10m（パブリックドメイン）。全国の名所：国土数値情報 観光資源 P12-14（国土交通省）。</li>
       <li>日本の地形：国土地理院 標高タイル（DEM）。鉄道（JR在来線・新幹線）：国土数値情報 鉄道データ N02-23（国土交通省、CC BY 4.0）。</li>
     </ul>
     <h3>旗（${Object.keys(flagsData.credits).length}点）</h3>
