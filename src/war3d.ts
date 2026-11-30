@@ -386,6 +386,44 @@ function clocktowerGeometry(): THREE.BufferGeometry {
   ]);
 }
 
+function gardenGeometry(): THREE.BufferGeometry {
+  const parts = [part(box(0.7, 0.02, 0.7), [0, 0.01, 0], 0x5f7f3a, 0)];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.3, r = 0.18 + (i % 2) * 0.1;
+    parts.push(part(cyl(0.015, 0.02, 0.12, 5), [Math.cos(a) * r, 0.06, Math.sin(a) * r], 0x5a3d22, 0));
+    parts.push(part(new THREE.ConeGeometry(0.09, 0.22, 7), [Math.cos(a) * r, 0.22, Math.sin(a) * r], 0x2f6b34, 0));
+  }
+  return merged(parts);
+}
+
+function lighthouseGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(cyl(0.06, 0.1, 0.7, 10), [0, 0.35, 0], 0xf4f4f0, 0), part(cyl(0.075, 0.075, 0.08, 10), [0, 0.74, 0], 0xffe8a0, 0),
+    part(new THREE.ConeGeometry(0.08, 0.1, 10), [0, 0.83, 0], 0xb3271c, 0),
+  ]);
+}
+
+function bridgeGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(1.0, 0.05, 0.14), [0, 0.18, 0], 0xb3271c, 0), part(box(0.05, 0.18, 0.05), [-0.4, 0.09, 0], 0x6b6b6b, 0),
+    part(box(0.05, 0.18, 0.05), [0.4, 0.09, 0], 0x6b6b6b, 0), part(box(0.05, 0.18, 0.05), [0, 0.09, 0], 0x6b6b6b, 0),
+  ]);
+}
+
+function museumGeometry(): THREE.BufferGeometry {
+  return merged([part(box(0.6, 0.22, 0.4), [0, 0.11, 0], 0xe6e2d8, 0), part(box(0.62, 0.03, 0.42), [0, 0.235, 0], 0x7a8a96, 0), part(box(0.2, 0.12, 0.02), [0, 0.06, 0.21], 0x5b7a8c, 0)]);
+}
+
+function monumentGeometry(): THREE.BufferGeometry {
+  return merged([part(box(0.16, 0.04, 0.16), [0, 0.02, 0], 0x8a8478, 0), part(box(0.08, 0.26, 0.08), [0, 0.17, 0], 0xa79f90, 0)]);
+}
+
+/** 観光資源の種類（landmarks.json の types と同じ順）→ 模型 */
+const LANDMARK_SHAPES: (() => THREE.BufferGeometry)[] = [
+  () => castleGeometry(3), toriiGeometry, () => hallGeometry(false), () => latticeTowerGeometry(4, 0xd8431f, 0xf2f2f2, 1.1),
+  museumGeometry, gardenGeometry, () => hallGeometry(false), lighthouseGeometry, bridgeGeometry, monumentGeometry,
+];
+
 // [名前, 経度, 緯度, 形, 大きさ]
 const LANDMARKS: [string, number, number, () => THREE.BufferGeometry, number][] = [
   ["東京タワー", 139.7454, 35.6586, () => latticeTowerGeometry(6, 0xd8431f, 0xf2f2f2, 1.6), 1],
@@ -729,6 +767,8 @@ export class War3D {
   /** 燃えている町 → 鎮火する時刻 */
   private burning = new Map<number, number>();
   private readonly escorts: [number, number, number][] = [];
+  /** 全国の名所（種類ごとのインスタンス描画） */
+  private sites: { mesh: THREE.InstancedMesh; items: [number, number][] }[] = [];
   /** 名所の模型（日本の戦域だけ） */
   private landmarks: { mesh: THREE.Mesh; x: number; z: number; scale: number }[] = [];
   private readonly buildings: Units;
@@ -1073,6 +1113,7 @@ export class War3D {
     this.ownerBorders = null;
     this.frontBorders = null;
     this.supplyLines = null;
+    this.sites = [];
     this.townStart = [];
     this.townCount = [];
     this.townPref = [];
@@ -1925,6 +1966,14 @@ export class War3D {
       l.mesh.position.set(l.x, groundY(l.x, l.z), l.z);
       l.mesh.scale.setScalar(size * 2.6 * l.scale);
     }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const s of this.sites) {
+      s.items.forEach(([x, z], i) => {
+        q.setFromEuler(new THREE.Euler(0, hash(i * 3 + x) * Math.PI * 2, 0));
+        s.mesh.setMatrixAt(i, m4.compose(v.set(x, groundY(x, z), z), q, sc.setScalar(size * 1.2)));
+      });
+      s.mesh.instanceMatrix.needsUpdate = true;
+    }
     // 全都市に旗。首都はひときわ大きく
     let flags = 0;
     for (const town of snap.towns) {
@@ -2264,6 +2313,25 @@ export class War3D {
     this.layoutScale = 0;
   }
 
+  /** 名所を置く：items は [経度, 緯度, 種類, 名称, 町ID] */
+  setSites(items: [number, number, number, string, number][]): void {
+    for (const s of this.sites) {
+      this.world.remove(s.mesh);
+      s.mesh.geometry.dispose();
+    }
+    this.sites = [];
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    LANDMARK_SHAPES.forEach((make, type) => {
+      const mine = items.filter((it) => it[2] === type).map((it) => [px(it[0]), pz(it[1])] as [number, number]);
+      if (!mine.length) return;
+      const mesh = new THREE.InstancedMesh(make(), material, mine.length);
+      mesh.frustumCulled = false;
+      this.world.add(mesh);
+      this.sites.push({ mesh, items: mine });
+    });
+    this.layoutScale = 0;
+  }
+
   /** 月送り：約3秒で日が沈み、夜が明ける */
   nightAndDay(): void {
     this.cycleStart = this.time.value;
@@ -2368,6 +2436,7 @@ export class War3D {
     (this.townLines.material as THREE.LineBasicMaterial).opacity = 0.38 * near;
     this.townLines.visible = near > 0.01;
     for (const line of this.routeLines) line.visible = dist < 30 * k;
+    for (const s of this.sites) s.mesh.visible = dist < 14 * k; // 名所は寄ったときだけ
     const labelVis = THREE.MathUtils.clamp((dist - 5 * k) / (8 * k), 0, 1);
     // 画面上の広さ ≒ 面積(度²)×縮尺² / 距離²。日本の全国表示で東京都（約0.25度²）が残る値
     const minArea = (0.0008 * dist * dist) / (S * S);

@@ -273,10 +273,24 @@ function europeTheater(): Theater {
   return { id: europeGame.scenario, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16 };
 }
 
+/** 全国の名所（観光資源）：町ID → [種類, 名称] */
+let sitesByTown = new Map<number, [string, string][]>();
+
 async function ensureTheater(target: Scenario): Promise<void> {
   if (theaterLoaded === target) return;
   if (target === "japan") {
     await war.setTheater(JAPAN_THEATER);
+    const res = await fetch(new URL("data/landmarks.json", document.baseURI));
+    if (res.ok) {
+      const data = (await res.json()) as { types: string[]; items: [number, number, number, string, number][] };
+      war.setSites(data.items);
+      sitesByTown = new Map();
+      for (const [, , type, name, town] of data.items) {
+        const list = sitesByTown.get(town) ?? [];
+        list.push([data.types[type], name]);
+        sitesByTown.set(town, list);
+      }
+    }
     await war.setFlags([null, ...PREF_NAMES.map((_, i) => prefFlag(i + 1))]);
     war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
   } else {
@@ -854,6 +868,8 @@ function renderRight(): void {
       </dl>
     </div>
     ${commands}
+    ${(sitesByTown.get(t.id)?.length ?? 0) > 0 ? `<div class="panel-section"><h3>名所<small>${sitesByTown.get(t.id)?.length}</small></h3>
+      <ul class="site-list">${(sitesByTown.get(t.id) ?? []).slice(0, 40).map(([type, name]) => `<li><em>${html(type)}</em>${html(name)}</li>`).join("")}</ul></div>` : ""}
     <div class="panel-section"><h3>${html(prefLabel(t.p))}の市町村<small>${list.length}</small></h3><div class="town-list">${townList}</div></div>`;
 }
 

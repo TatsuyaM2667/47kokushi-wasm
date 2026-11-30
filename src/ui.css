@@ -449,6 +449,10 @@ input[type="range"] { accent-color: var(--brass); box-shadow: none; background: 
 .flag-showcase { text-align: center; margin-bottom: 8px; }
 .flag-showcase strong { display: block; margin-top: 6px; font-family: var(--font-display); }
 
+/* ---------- 名所 ---------- */
+.site-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; max-height: 220px; overflow: auto; font-size: 12px; }
+.site-list em { display: inline-block; min-width: 3.2em; margin-right: 6px; padding: 0 4px; font-style: normal; font-size: 10px; text-align: center; color: var(--brass-hi); box-shadow: inset 0 0 0 1px var(--brass-lo); }
+
 /* ---------- 研究・体制 ---------- */
 .tech-tree { display: grid; gap: 4px; }
 .tech-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(0, 0, 0, 0.28); box-shadow: var(--bevel-in); }
