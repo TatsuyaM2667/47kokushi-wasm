@@ -32,13 +32,15 @@ test("新規ゲームが47県・市町村・初期値を返す", async () => {
   assert.ok(s.towns.every((t) => t.o >= 1 && t.o <= 47 && t.tr >= 0));
 });
 
-test("内政が行動力と予算を消費し、町が変化する", async () => {
+test("内政は行動力だけを使い（予算は研究専用）、町が変化する", async () => {
   const { call } = await createEngine();
   const before = call("boot", 7, 31, 1, 1);
   const town = before.towns.find((t) => t.o === 31);
   const after = call("cmd", 0, town.id, 1, 0);
   assert.equal(after.ap, before.ap - 1);
-  assert.ok(after.self.budget < before.self.budget);
+  assert.equal(after.self.budget, before.self.budget, "内政で予算は減らない");
+  const research = call("cmd", 18, 1, 0, 0);
+  assert.ok(research.self.budget < after.self.budget, "研究で予算が減る");
   assert.ok(after.towns[town.id].co > town.co);
   assert.match(after.msg, /商業/);
 });
@@ -190,4 +192,15 @@ test("勢力が滅んでもエンジンが止まらない（首都 -1 の回帰�
   // seed 5 では89か月目ごろに最初の滅亡が起きる
   for (let i = 0; i < 110 && s.result === 0; i++) s = call("nextMonth");
   assert.ok(s.prefs.every((p) => p.cap >= 0 && p.cap < s.towns.length));
+});
+
+test("兵は自領のどの町へも移せる", async () => {
+  const { call, ex } = await createEngine();
+  const s = call("boot", 7, 13, 1, 1);
+  const own = s.towns.filter((t) => t.o === 13);
+  const a = own.find((t) => t.tr > 1000);
+  const b = own.find((t) => t.id !== a.id && ex.adj(a.id, t.id) === 0);
+  const after = call("cmd", 9, a.id, b.id, 500);
+  assert.equal(after.towns[b.id].tr, b.tr + 500);
+  assert.equal(after.towns[a.id].tr, a.tr - 500);
 });

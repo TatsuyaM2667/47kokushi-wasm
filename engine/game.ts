@@ -617,7 +617,12 @@ function spend(fid: i32): void {
   if (fid == game.player) game.ap--;
 }
 
-function pay(f: Faction, amount: f64): bool {
+// お金は研究にだけ使う。ほかの命令は行動力（と装備）だけで行える
+function pay(_f: Faction, _amount: f64): bool {
+  return true;
+}
+
+function payResearch(f: Faction, amount: f64): bool {
   if (f.budget < amount) return false;
   f.budget -= amount;
   return true;
@@ -650,8 +655,7 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 3:
       t = town(a);
       if (t.owner != game.player) { message(false, "自領の町を選んでほしい。"); break; }
-      if (f.food < 20) { message(false, "兵糧が足りない。"); break; }
-      f.food -= 20;
+
       t.morale = clampI(t.morale + 16, 0, 100);
       f.morale = clampI(f.morale + 3, 10, 100);
       spend(game.player);
@@ -663,7 +667,8 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 9:
       t = town(a);
       if (t.owner != game.player || town(b).owner != game.player) { message(false, "自領どうしでしか移動できない。"); break; }
-      if (adjacent(a, b) == 0) { message(false, "隣り合っていない。"); break; }
+      // 自領どうしなら鉄道・道路で、離れた町へも移せる
+      if (a == b) { message(false, "同じ町だ。"); break; }
       let amount = clampI(c, 0, t.troops);
       t.troops -= amount;
       town(b).troops += amount;
@@ -690,13 +695,6 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     case 14:
       doTotalOffensive(f);
       break;
-    case 15:
-      if (f.budget < 30) { message(false, "予算が足りない。"); break; }
-      f.budget -= 30;
-      f.food += 200;
-      spend(game.player);
-      message(true, "兵糧を200買い入れた。");
-      break;
     case 16: {
       let amount = clampI(a, 1, 10);
       let aircraft = b == 1 ? 1 : 0;
@@ -715,7 +713,7 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
       let target = clampI(a, 1, 3);
       if (target <= f.airTech) { message(false, "これ以上の航空技術はない。"); break; }
       let cost = <f64>(target * 45);
-      if (!pay(f, cost)) { message(false, "予算が足りない。"); break; }
+      if (!payResearch(f, cost)) { message(false, "予算が足りない（要 " + f1(cost) + "）。"); break; }
       f.airTech = target;
       spend(game.player);
       message(true, "航空技術を段階" + target.toString() + "へ更新した。");
@@ -752,7 +750,7 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
       let level = f.tech[branch];
       if (level >= TECH_MAX) { message(false, "この系統は研究し尽くした。"); break; }
       let cost = <f64>(40 * (level + 1));
-      if (!pay(f, cost)) { message(false, "予算が足りない（要 " + f1(cost) + "）。"); break; }
+      if (!payResearch(f, cost)) { message(false, "予算が足りない（要 " + f1(cost) + "）。"); break; }
       f.tech[branch] = level + 1;
       spend(game.player);
       message(true, techName(branch) + "の研究が第" + (level + 1).toString() + "段階に達した。");
@@ -797,7 +795,6 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
   let mult = clampI(level, 1, 3);
   let cost: f64 = 0;
   let eq: i32 = 0;
-  let food: i32 = 0;
   let name = "";
   let isMax = false;
   if (kind == 0) {
@@ -840,17 +837,9 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
     return;
   } else if (kind == 6) {
     let n = <i32>(<f64>(4000 * mult) * (f.ideology == IDEO_COMMUNISM ? 1.25 : 1.0));
-    cost = 50.0 * <f64>mult;
-    food = 60 * mult;
     name = "募兵";
     t.troops += n;
-    if (f.food < food) {
-      cost += <f64>(food - f.food) * 0.8;
-      food = 0;
-    }
     spend(game.player);
-    f.food -= food;
-    if (!pay(f, cost)) { message(false, "予算が足りない。"); return; }
     message(true, t.name + "で" + f1(<f64>n) + "兵を雇った。");
     return;
   } else if (kind == 7) {
@@ -861,11 +850,10 @@ function doDevelop(kind: i32, t: Town, f: Faction, level: i32): void {
     f.ships++;
   }
   if (isMax) { message(false, name + "はこれ以上上げられない。"); return; }
-  if (f.budget < cost || f.equip < eq) { message(false, "予算か装備が足りない（要 " + f1(cost) + " / 装備" + eq.toString() + "）。"); return; }
-  f.budget -= cost;
+  if (f.equip < eq) { message(false, "装備が足りない（要 装備" + eq.toString() + "）。"); return; }
   f.equip -= eq;
   spend(game.player);
-  message(true, t.name + "で" + name + "を行った（-" + f1(cost) + "予算）。");
+  message(true, t.name + "で" + name + "を行った。");
 }
 
 function doGather(target: i32, f: Faction): void {
@@ -892,9 +880,6 @@ function doGather(target: i32, f: Faction): void {
     used.push(s.id);
   }
   if (gathered < 1000) { message(false, "集められる兵が足りない。"); return; }
-  let cost = <f64>gathered / 1500.0;
-  if (f.budget < cost) { message(false, "予算が足りない。"); return; }
-  f.budget -= cost;
   t.troops += gathered;
   spend(game.player);
   message(true, used.length.toString() + "か所から" + f1(<f64>gathered) + "兵を集結した。");
@@ -1012,7 +997,6 @@ function doDiplomacy(target: i32, type: i32, f: Faction): void {
   else if (type == 3) cost = 30.0;
   else if (type == 4) cost = 0.0;
   else cost = 0.0;
-  if (f.budget < cost) { message(false, "予算が足りない。"); return; }
   if (type == 4) {
     let k = idx(game.player, target);
     game.treaty[k] = 0;
@@ -1034,7 +1018,6 @@ function doDiplomacy(target: i32, type: i32, f: Faction): void {
   if (type == 0) chance -= 0.12;
   if (ef.chaos > 0) chance -= 0.12;
   chance = clamp(chance, 0.06, 0.92);
-  f.budget -= cost;
   spend(game.player);
   if (rndF() < chance) {
     if (type == 0) setTreaty(game.player, target, 1, 12);
@@ -1043,6 +1026,7 @@ function doDiplomacy(target: i32, type: i32, f: Faction): void {
     adjustRel(game.player, target, 12);
     let label = type == 0 ? "同盟" : type == 1 ? "停戦" : type == 2 ? "交易" : "友好";
     message(true, ef.name + "と" + label + "を結んだ。");
+    if (type <= 2) addNews(3, playerFaction().name + "と" + ef.name + "が" + label + "を結んだ。");
   } else {
     adjustRel(game.player, target, -4);
     message(false, ef.name + "に断られた。行動力は戻らない。");
@@ -1346,27 +1330,23 @@ function economyTurn(): void {
       }
       income += Math.min(n, 6) * 1.5;
     }
-    let troops = totalTroops(fid);
-    let salary = <f64>troops * 0.0011;
-    let foodNeed = <f64>troops * 0.0022 * (brandLevel(fid, 4) > 0 ? 0.95 : 1.0);
     if (month() == 10) {
       harvest *= 1.0 + <f64>brandLevel(fid, 1) * 0.06 + <f64>brandLevel(fid, 3) * 0.04;
       f.food += <i32>harvest;
     }
-    let deficit = foodNeed - <f64>f.food;
-    if (deficit > 0) {
-      f.budget -= deficit * 0.6;
-      f.food = 0;
-      f.morale = clampI(f.morale - 5, 5, 100);
-      troops = <i32>(<f64>troops * 0.98);
-      for (let i = 0; i < game.towns.length; i++) if (game.towns[i].owner == fid) game.towns[i].troops = <i32>(<f64>game.towns[i].troops * 0.98);
-      if (fid == game.player) addNews(5, "兵糧が尽きた！ 予算で買い入れ、兵が逃げた。");
-    } else {
-      f.food -= <i32>foodNeed;
+    // 兵糧が問題になるのは補給が途切れた町だけ：そこの兵は飢えて減り、民心も落ちる
+    let starving = 0;
+    for (let i = 0; i < game.towns.length; i++) {
+      let t = game.towns[i];
+      if (t.owner != fid || t.supplyCut != 1 || t.troops <= 0) continue;
+      t.troops = <i32>(<f64>t.troops * 0.93);
+      t.morale = clampI(t.morale - 4, 0, 100);
+      starving++;
     }
+    if (fid == game.player && starving > 0) addNews(5, "補給が途切れた" + starving.toString() + "町で兵糧が尽き、兵が飢えている。");
     income *= (1.0 + <f64>f.tech[TECH_INDUSTRY] * 0.06)
       * (f.ideology == IDEO_DEMOCRACY ? 1.05 : f.ideology == IDEO_COMMUNISM ? 0.95 : 1.0);
-    f.budget += income - salary;
+    f.budget += income;
     equipGain *= 1.0 + <f64>brandLevel(fid, 7) * 0.1;
     f.equip += <i32>equipGain;
     f.air += <i32>airGain;
@@ -1476,28 +1456,22 @@ function cpuTurn(): void {
           continue;
         }
       }
-      // 脅かされている前線の町は守りを固める
-      if (threatOn(t, fid) > <f64>tw.troops * 1.4 && f.budget > 30) {
-        if (tw.castle < 3) { f.budget -= 28.0; tw.castle++; }
-        else { tw.troops += clampI(<i32>(tw.pop * 1.2), 300, 6000); f.budget -= 8.0; }
-      } else if (f.budget < 45 && tw.commerce < 5) {
-        f.budget -= 12.0;
+      // 行動にお金はかからない。脅かされた前線は守りを固め、それ以外は内政と兵の補充
+      if (threatOn(t, fid) > <f64>tw.troops * 1.4) {
+        if (tw.castle < 3) tw.castle++;
+        else tw.troops += clampI(<i32>(tw.pop * 1.2), 300, 6000);
+      } else if (tw.commerce < 5 && rndF() < 0.5) {
         tw.commerce++;
-      } else if (f.food < troopsOf(fid) * 2 && tw.farm < 5 && month() < 10) {
-        f.budget -= 14.0;
-        tw.farm++;
-      } else if (tw.troops < 2500 && f.budget > 60) {
-        let n = clampI(<i32>(tw.pop * 1.2), 300, 6000);
-        tw.troops += n;
+      } else if (tw.troops < 2500) {
+        tw.troops += clampI(<i32>(tw.pop * 1.2), 300, 6000);
         tw.morale = clampI(tw.morale - 4, 0, 100);
-        f.budget -= 8.0;
-      } else if (tw.castle < 2 && f.budget > 100) {
-        f.budget -= 28.0;
-        f.equip -= <i32>Math.min(<f64>f.equip, 4.0);
+      } else if (tw.castle < 2 && f.equip >= 4) {
+        f.equip -= 4;
         tw.castle++;
-      } else if (f.budget > 100 && tw.industry < 4) {
-        f.budget -= 22.0;
+      } else if (tw.industry < 4) {
         tw.industry++;
+      } else if (tw.farm < 5) {
+        tw.farm++;
       }
     }
     // 余裕があれば研究する（乱数を使わず、手番と勢力番号で決める）
@@ -1508,13 +1482,11 @@ function cpuTurn(): void {
         f.tech[branch]++;
       }
     }
-    // 余った予算は前線での募兵に回す（貯め込まずに国力を戦力へ）
-    for (let n = 0; n < 3 && f.budget > 150.0 && front.length > 0; n++) {
+    // 毎月1回、最も脅かされている前線で募兵（プレイヤーの募兵と同じく無料）
+    if (front.length > 0) {
       let best = front[0];
       for (let m = 1; m < front.length; m++) if (threatOn(front[m], fid) > threatOn(best, fid)) best = front[m];
       game.towns[best].troops += 4000;
-      f.budget -= 50.0;
-      f.food = <i32>Math.max(0.0, <f64>f.food - 60.0);
     }
     if (game.turn >= 12 && game.turn % 9 == 0 && rndF() < 0.22 && f.alive == 1) {
       let type = f.personality == 2 ? 2 : rndInt(2);
@@ -1565,6 +1537,7 @@ function chooseWarTarget(fid: i32, front: i32[], totals: Int32Array): void {
   let mine = <f64>Math.max(1, totals[fid]);
   let best = 0;
   let bestRatio = 1e9;
+  let currentRatio = -1.0;
   for (let n = 0; n < front.length; n++) {
     let i = front[n];
     for (let k = game.neighborStart[i]; k < game.neighborStart[i + 1]; k++) {
@@ -1572,9 +1545,13 @@ function chooseWarTarget(fid: i32, front: i32[], totals: Int32Array): void {
       if (o == fid || o < 1 || faction(o).alive == 0) continue;
       if (hasTreaty(fid, o, 1) || hasTreaty(fid, o, 2) || faction(o).vassalOf == fid || f.vassalOf == o) continue;
       let ratio = <f64>totals[o] / mine;
+      if (o == f.warTarget) currentRatio = ratio;
       if (ratio < bestRatio) { bestRatio = ratio; best = o; }
     }
   }
+  // 今の相手が隣にいる間は、ずっと有利な相手が現れたときだけ乗り換える（報せが溢れないように）
+  if (currentRatio >= 0.0 && bestRatio > currentRatio * 0.6) return;
+  if (best != 0 && best != f.warTarget) addNews(4, f.name + "が" + faction(best).name + "への侵攻を開始した。");
   f.warTarget = best;
 }
 

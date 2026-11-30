@@ -31,6 +31,25 @@ const pz = (lat: number): number => -(lat - LAT0) * S;
 const toLon = (x: number): number => x / (S * KX) + LON0;
 const toLat = (z: number): number => -z / S + LAT0;
 
+// 標高：戦域ごとに読み込む（無い戦域は平ら）。高さはジオラマらしく強調する
+let DEM: { bbox: number[]; w: number; h: number; mps: number; data: Uint8Array } | null = null;
+const EXAG = 5;
+/** 陸地メッシュの三角形をこの長さ（ワールド単位）まで細かくして起伏を出す */
+const MAX_EDGE = 0.09;
+
+/** ワールド座標 (x, z) の地面の高さ */
+function groundY(x: number, z: number): number {
+  if (!DEM) return LAND_H;
+  const { bbox, w, h, mps, data } = DEM;
+  const fx = ((toLon(x) - bbox[0]) / (bbox[2] - bbox[0])) * w - 0.5;
+  const fy = ((bbox[3] - toLat(z)) / (bbox[3] - bbox[1])) * h - 0.5;
+  if (fx < 0 || fy < 0 || fx >= w - 1 || fy >= h - 1) return LAND_H;
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+  const k = j * w + i;
+  const m = (data[k] * (1 - u) + data[k + 1] * u) * (1 - v) + (data[k + w] * (1 - u) + data[k + w + 1] * u) * v;
+  return LAND_H + ((m * mps * S) / 111000) * EXAG;
+}
+
 type Ring = number[][];
 type Poly = Ring[];
 interface Geo {
@@ -60,7 +79,7 @@ export interface MapSnapshot {
   seed: number;
   turn: number;
   player: number;
-  towns: { id: number; p: number; n: string; o: number; lat: number; lon: number; tr: number; hb?: number }[];
+  towns: { id: number; p: number; n: string; o: number; lat: number; lon: number; tr: number; hb?: number; pop?: number }[];
   prefs: { id: number; cap: number; owner: number }[];
   factions: { id: number; name: string }[];
   orders: { id: number; owner: number; from: number; to: number; troops: number; sea: number }[];
@@ -77,6 +96,8 @@ export interface Theater {
   home: [number, number, number];
   maxDistance: number;
   unitBase: number;
+  /** 標高グリッドのメタ情報（.json）。同じ名前の .bin に Uint8 の標高が入っている */
+  dem?: string;
 }
 
 function polysOf(geometry: Geo | null): Poly[] {
@@ -98,11 +119,19 @@ async function fetchJson<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** 線分の列。y は平らな地面からの持ち上げ量を含む高さで、起伏がある戦域では地形に沿わせる */
 function segmentsOf(lines: Ring[], y: number): number[] {
   const out: number[] = [];
+  const lift = y - LAND_H;
   for (const line of lines) {
     for (let i = 0; i + 1 < line.length; i++) {
-      out.push(px(line[i][0]), y, pz(line[i][1]), px(line[i + 1][0]), y, pz(line[i + 1][1]));
+      const ax = px(line[i][0]), az = pz(line[i][1]), bx = px(line[i + 1][0]), bz = pz(line[i + 1][1]);
+      const n = DEM ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (MAX_EDGE * 0.8))) : 1;
+      for (let k = 0; k < n; k++) {
+        const x0 = ax + ((bx - ax) * k) / n, z0 = az + ((bz - az) * k) / n;
+        const x1 = ax + ((bx - ax) * (k + 1)) / n, z1 = az + ((bz - az) * (k + 1)) / n;
+        out.push(x0, groundY(x0, z0) + lift, z0, x1, groundY(x1, z1) + lift, z1);
+      }
     }
   }
   return out;
@@ -283,6 +312,122 @@ function carGeometry(): THREE.BufferGeometry {
     part(box(0.32, 0.12, 0.38), [0, 0.24, -0.04], 0x9cc6e0, 0),
     part(box(0.4, 0.07, 0.7), [0, 0.04, 0], 0x161616, 0),
   ]);
+}
+
+// ---------- 名所（実際の位置に置く手続き生成の模型。高さ1前後） ----------
+const ROOF = 0x2f3a3a;
+const roof = (w: number, h: number) => new THREE.ConeGeometry(w, h, 4, 1).rotateY(Math.PI / 4);
+
+function castleGeometry(tiers: number, wall = 0xf2efe6, roofColor = ROOF): THREE.BufferGeometry {
+  const parts = [part(new THREE.CylinderGeometry(0.62, 0.78, 0.32, 4, 1).rotateY(Math.PI / 4), [0, 0.16, 0], 0x8b8577, 0)];
+  let y = 0.32;
+  for (let i = 0; i < tiers; i++) {
+    const w = 0.5 - i * 0.08;
+    parts.push(part(box(w * 1.2, 0.16, w), [0, y + 0.08, 0], wall, 0));
+    parts.push(part(roof(w * 0.95, 0.12), [0, y + 0.2, 0], roofColor, 0));
+    y += 0.2;
+  }
+  parts.push(part(box(0.05, 0.05, 0.05), [0.08, y + 0.04, 0], 0xd4a017, 0), part(box(0.05, 0.05, 0.05), [-0.08, y + 0.04, 0], 0xd4a017, 0));
+  return merged(parts);
+}
+
+function pagodaGeometry(): THREE.BufferGeometry {
+  const parts = [part(box(0.4, 0.06, 0.4), [0, 0.03, 0], 0x9a9488, 0)];
+  let y = 0.06;
+  for (let i = 0; i < 5; i++) {
+    const w = 0.22 - i * 0.025;
+    parts.push(part(box(w, 0.12, w), [0, y + 0.06, 0], 0x7a3b22, 0), part(roof(w * 1.35, 0.07), [0, y + 0.15, 0], ROOF, 0));
+    y += 0.17;
+  }
+  parts.push(part(cyl(0.012, 0.012, 0.3, 6), [0, y + 0.15, 0], 0xb08d57, 0));
+  return merged(parts);
+}
+
+function latticeTowerGeometry(levels: number, a: number, b: number, height: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const step = height / levels;
+  for (let i = 0; i < levels; i++) {
+    const r0 = 0.32 * (1 - i / levels) + 0.03, r1 = 0.32 * (1 - (i + 1) / levels) + 0.03;
+    parts.push(part(new THREE.CylinderGeometry(r1, r0, step, 4, 1, true).rotateY(Math.PI / 4), [0, step * (i + 0.5), 0], i % 2 ? a : b, 0));
+  }
+  parts.push(part(box(0.3, 0.06, 0.3), [0, height * 0.42, 0], 0xdedede, 0));
+  parts.push(part(cyl(0.008, 0.012, height * 0.25, 6), [0, height * 1.12, 0], 0xdedede, 0));
+  return merged(parts);
+}
+
+function skytreeGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(cyl(0.06, 0.2, 2.6, 12), [0, 1.3, 0], 0xe8eef4, 0),
+    part(cyl(0.16, 0.16, 0.12, 16), [0, 1.75, 0], 0xb9c9d6, 0),
+    part(cyl(0.11, 0.11, 0.08, 16), [0, 2.3, 0], 0xb9c9d6, 0),
+    part(cyl(0.01, 0.03, 0.6, 6), [0, 2.9, 0], 0xdedede, 0),
+  ]);
+}
+
+function toriiGeometry(): THREE.BufferGeometry {
+  const red = 0xc8341f;
+  return merged([
+    part(cyl(0.035, 0.04, 0.7, 10), [-0.22, 0.35, 0], red, 0), part(cyl(0.035, 0.04, 0.7, 10), [0.22, 0.35, 0], red, 0),
+    part(box(0.62, 0.05, 0.08), [0, 0.6, 0], red, 0), part(box(0.74, 0.05, 0.1), [0, 0.72, 0], 0x1c1c1c, 0),
+  ]);
+}
+
+function hallGeometry(gold = false): THREE.BufferGeometry {
+  const wall = gold ? 0xd8b23a : 0x6b4a2e;
+  const parts = [part(box(1.1, 0.06, 0.8), [0, 0.03, 0], 0x9a9488, 0), part(box(0.9, 0.3, 0.6), [0, 0.21, 0], wall, 0), part(roof(0.78, 0.26), [0, 0.48, 0], gold ? 0x3a3326 : ROOF, 0)];
+  if (gold) parts.push(part(box(0.6, 0.2, 0.42), [0, 0.6, 0], wall, 0), part(roof(0.5, 0.18), [0, 0.79, 0], 0x3a3326, 0));
+  return merged(parts);
+}
+
+function clocktowerGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(0.6, 0.3, 0.4), [0, 0.15, 0], 0xf2efe6, 0), part(roof(0.48, 0.14), [0, 0.37, 0], 0x8a3a2a, 0),
+    part(box(0.16, 0.26, 0.16), [0.1, 0.5, 0], 0xf2efe6, 0), part(roof(0.14, 0.14), [0.1, 0.7, 0], 0x8a3a2a, 0),
+  ]);
+}
+
+// [名前, 経度, 緯度, 形, 大きさ]
+const LANDMARKS: [string, number, number, () => THREE.BufferGeometry, number][] = [
+  ["東京タワー", 139.7454, 35.6586, () => latticeTowerGeometry(6, 0xd8431f, 0xf2f2f2, 1.6), 1],
+  ["東京スカイツリー", 139.8107, 35.7101, skytreeGeometry, 1],
+  ["通天閣", 135.5063, 34.6525, () => latticeTowerGeometry(4, 0x9a9a9a, 0xbababa, 1.0), 1],
+  ["大阪城", 135.5259, 34.6873, () => castleGeometry(5, 0xf2efe6, 0x3f7a6a), 1.3],
+  ["姫路城", 134.6939, 34.8394, () => castleGeometry(5), 1.3],
+  ["名古屋城", 136.8994, 35.1856, () => castleGeometry(5, 0xf2efe6, 0x3f7a6a), 1.2],
+  ["熊本城", 130.7058, 32.8061, () => castleGeometry(4, 0x2a2a2a), 1.1],
+  ["松本城", 137.9689, 36.2386, () => castleGeometry(5, 0x2a2a2a), 1],
+  ["首里城", 127.7195, 26.217, () => hallGeometry(false), 1],
+  ["東寺五重塔", 135.7477, 34.9805, pagodaGeometry, 1],
+  ["法隆寺", 135.7344, 34.6143, pagodaGeometry, 0.9],
+  ["厳島神社 大鳥居", 132.3196, 34.2959, toriiGeometry, 1],
+  ["金閣寺", 135.7292, 35.0394, () => hallGeometry(true), 0.8],
+  ["東大寺大仏殿", 135.8398, 34.689, () => hallGeometry(false), 1.4],
+  ["札幌時計台", 141.3536, 43.0626, clocktowerGeometry, 0.8],
+];
+
+/** ビルの外壁（窓の格子）と、夜に灯る窓の明かり */
+function windowTextures(): [THREE.CanvasTexture, THREE.CanvasTexture] {
+  const make = (lit: boolean): THREE.CanvasTexture => {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 128;
+    const g = c.getContext("2d");
+    if (g) {
+      g.fillStyle = lit ? "#000" : "#cfcac0";
+      g.fillRect(0, 0, 64, 128);
+      for (let y = 6; y < 124; y += 10) {
+        for (let x = 5; x < 60; x += 9) {
+          const on = hash(x * 31 + y) > 0.45;
+          g.fillStyle = lit ? (on ? "#ffd58a" : "#000") : "#4a5560";
+          g.fillRect(x, y, 6, 6);
+        }
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return [make(false), make(true)];
 }
 
 function buildingGeometry(): THREE.BufferGeometry {
@@ -533,6 +678,9 @@ export class War3D {
   private readonly time = { value: 0 };
   private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
   private readonly flash = new THREE.PointLight(0xffa040, 0, 0, 1.6);
+  private readonly sky = new THREE.HemisphereLight(0xb8cce0, 0x2a2014, 1.1);
+  /** 月送りの夜→朝の演出が始まった時刻（-1 なら昼のまま） */
+  private cycleStart = -1;
   private readonly tip = document.createElement("div");
   private readonly countersEl = document.createElement("div");
   private readonly lineMaterials: LineMaterial[] = [];
@@ -581,6 +729,8 @@ export class War3D {
   /** 燃えている町 → 鎮火する時刻 */
   private burning = new Map<number, number>();
   private readonly escorts: [number, number, number][] = [];
+  /** 名所の模型（日本の戦域だけ） */
+  private landmarks: { mesh: THREE.Mesh; x: number; z: number; scale: number }[] = [];
   private readonly buildings: Units;
   private readonly flags: THREE.InstancedMesh;
   private readonly poles: Units;
@@ -650,7 +800,7 @@ export class War3D {
 
     this.scene.background = FOG_COLOR;
     this.scene.fog = new THREE.Fog(FOG_COLOR, 60, 200);
-    this.scene.add(new THREE.HemisphereLight(0xb8cce0, 0x2a2014, 1.1));
+    this.scene.add(this.sky);
     this.sun.position.set(-20, 40, 18);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -684,13 +834,14 @@ export class War3D {
     this.planes = new Units(planeGeometry(), unitMaterial(this.time), 40);
     this.warships = new Units(battleshipGeometry(), unitMaterial(this.time), 60);
     this.bombers = new Units(bomberGeometry(), unitMaterial(this.time), 90);
-    this.trains = new Units(trainCarGeometry(), unitMaterial(this.time), 400);
+    this.trains = new Units(trainCarGeometry(), unitMaterial(this.time), 900);
     this.cars = new Units(carGeometry(), unitMaterial(this.time), 400);
     this.airliners = new Units(planeGeometry(), unitMaterial(this.time), 40);
+    const [facade, lights] = windowTextures();
     const buildingMaterial = new THREE.MeshStandardMaterial({
-      color: 0x8d8b82, roughness: 0.8, emissive: 0xffc070, emissiveIntensity: 0,
+      map: facade, roughness: 0.75, emissive: 0xffd08a, emissiveMap: lights, emissiveIntensity: 0,
     });
-    this.buildings = new Units(buildingGeometry(), buildingMaterial, 520);
+    this.buildings = new Units(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), buildingMaterial, 9000);
     this.poles = new Units(buildingGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2a26 }), FLAG_CAP);
     this.atlasCanvas.width = CELL_W * ATLAS_GRID;
     this.atlasCanvas.height = CELL_H * ATLAS_GRID;
@@ -816,6 +967,14 @@ export class War3D {
       typeof theater.topology === "string" ? fetchJson<Topology<{ raw: GeometryCollection }>>(theater.topology) : theater.topology,
       theater.routes ? fetchJson<{ routes: RouteData[] }>(theater.routes) : Promise.resolve({ routes: [] as RouteData[] }),
     ]);
+    DEM = null;
+    if (theater.dem) {
+      const [meta, bin] = await Promise.all([
+        fetchJson<{ bbox: number[]; w: number; h: number; metersPerStep: number }>(theater.dem),
+        fetch(new URL(theater.dem.replace(/\.json$/, ".bin"), document.baseURI)).then((r) => r.arrayBuffer()),
+      ]);
+      DEM = { bbox: meta.bbox, w: meta.w, h: meta.h, mps: meta.metersPerStep, data: new Uint8Array(bin) };
+    }
     this.clearWorld();
     this.theater = theater;
     [LON0, LAT0] = theater.center;
@@ -854,7 +1013,7 @@ export class War3D {
       const cum = [0];
       for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       return { kind: r.kind, pts, cum };
-    });
+    }).sort((a, b) => b.cum[b.cum.length - 1] - a.cum[a.cum.length - 1]); // 車両に上限があるので長い路線から走らせる
     for (const kind of Object.keys(kinds) as RouteData["kind"][]) {
       const lines = routes.routes.filter((r) => r.kind === kind).map((r) => r.points as number[][]);
       if (!lines.length) continue;
@@ -881,6 +1040,17 @@ export class War3D {
     for (const [pref, [, , w]] of acc) this.labelArea[pref] = w;
     this.buildLabels();
     this.placeClouds();
+    this.landmarks = [];
+    if (theater.id === "japan") {
+      const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+      for (const [name, lon, lat, make, scale] of LANDMARKS) {
+        const mesh = new THREE.Mesh(make(), material);
+        mesh.name = name;
+        mesh.castShadow = true;
+        this.world.add(mesh);
+        this.landmarks.push({ mesh, x: px(lon), z: pz(lat), scale });
+      }
+    }
     this.resize();
     this.resetView(true);
   }
@@ -951,6 +1121,45 @@ export class War3D {
       this.townPref[id] = f.properties.pref;
       const rings: number[][] = [];
       const bbox = [Infinity, Infinity, -Infinity, -Infinity];
+      // 町の中では同じ位置の頂点を共有する（細分化でできた頂点も含め、法線がなめらかになる）
+      const local = new Map<string, number>();
+      const vid = (x: number, z: number): number => {
+        const key = `${Math.round(x * 2e4)},${Math.round(z * 2e4)}`;
+        let i = local.get(key);
+        if (i === undefined) {
+          i = vertex++;
+          local.set(key, i);
+          positions.push(x, groundY(x, z), z);
+          min.x = Math.min(min.x, x); min.z = Math.min(min.z, z);
+          max.x = Math.max(max.x, x); max.z = Math.max(max.z, z);
+        }
+        return i;
+      };
+      // 起伏がある戦域では、いちばん長い辺の中点で割り続けて MAX_EDGE 以下にする（隣の三角形と同じ点で割れるので隙間ができない）
+      const emit = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number, depth: number): void => {
+        const ab = Math.hypot(bx - ax, bz - az), bc = Math.hypot(cx - bx, cz - bz), ca = Math.hypot(ax - cx, az - cz);
+        const longest = Math.max(ab, bc, ca);
+        if (DEM && longest > MAX_EDGE && depth < 14) {
+          if (longest === ab) {
+            const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+            emit(ax, az, mx, mz, cx, cz, depth + 1);
+            emit(mx, mz, bx, bz, cx, cz, depth + 1);
+          } else if (longest === bc) {
+            const mx = (bx + cx) / 2, mz = (bz + cz) / 2;
+            emit(ax, az, bx, bz, mx, mz, depth + 1);
+            emit(ax, az, mx, mz, cx, cz, depth + 1);
+          } else {
+            const mx = (cx + ax) / 2, mz = (cz + az) / 2;
+            emit(ax, az, bx, bz, mx, mz, depth + 1);
+            emit(mx, mz, bx, bz, cx, cz, depth + 1);
+          }
+          return;
+        }
+        // 上向き法線になるよう巻き順を揃える
+        const a = vid(ax, az), b = vid(bx, bz), c = vid(cx, cz);
+        if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) < 0) indices.push(a, b, c);
+        else indices.push(a, c, b);
+      };
       for (const poly of polysOf(f.geometry)) {
         const contours = poly.map((ring) => {
           const pts = ring.slice(0, ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? -1 : undefined);
@@ -970,19 +1179,7 @@ export class War3D {
         const holes = contours.slice(1).filter((h) => h.length >= 3);
         const tris = THREE.ShapeUtils.triangulateShape(outer, holes);
         const all = [outer, ...holes].flat();
-        for (const p of all) {
-          positions.push(p.x, LAND_H, p.y);
-          min.min(new THREE.Vector3(p.x, 0, p.y));
-          max.max(new THREE.Vector3(p.x, 0, p.y));
-        }
-        for (const [a, b, c] of tris) {
-          // 上向き法線になるよう巻き順を揃える
-          const ax = all[a].x, az = all[a].y;
-          const cross = (all[b].x - ax) * (all[c].y - az) - (all[b].y - az) * (all[c].x - ax);
-          if (cross < 0) indices.push(vertex + a, vertex + b, vertex + c);
-          else indices.push(vertex + a, vertex + c, vertex + b);
-        }
-        vertex += all.length;
+        for (const [a, b, c] of tris) emit(all[a].x, all[a].y, all[b].x, all[b].y, all[c].x, all[c].y, 0);
       }
       this.townCount[id] = vertex - this.townStart[id];
       this.townRings[id] = rings;
@@ -1007,6 +1204,7 @@ export class War3D {
     geometry.setAttribute("color", this.landColors);
     geometry.setAttribute("aSel", this.landSel);
     geometry.setIndex(indices);
+    if (DEM) geometry.computeVertexNormals(); // 起伏の陰影
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.time;
@@ -1173,7 +1371,10 @@ export class War3D {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
     const hit = new THREE.Vector3();
-    if (!this.ray.ray.intersectPlane(this.ground, hit)) return -1;
+    // 起伏のある地形では地形メッシュとの交点、平らな戦域では平面との交点
+    const onLand = DEM ? this.ray.intersectObject(this.land, false)[0]?.point : undefined;
+    if (onLand) hit.copy(onLand);
+    else if (!this.ray.ray.intersectPlane(this.ground, hit)) return -1;
     const lon = toLon(hit.x);
     const lat = toLat(hit.z);
     const list = this.grid.get(Math.floor(lon / 0.2) * 1000 + Math.floor(lat / 0.2));
@@ -1304,9 +1505,7 @@ export class War3D {
   // ---------- 公開API ----------
   setTileMode(mode: TileMode): void {
     this.tileMode = mode;
-    const night = mode === "photo";
-    (this.buildings.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = night ? 1.6 : 0;
-    this.sun.intensity = night ? 0.5 : 2.4;
+    this.applyLight(mode === "photo" ? 1 : 0);
     this.repaintAll();
   }
 
@@ -1541,7 +1740,7 @@ export class War3D {
     const hubs = snap.towns.filter((t) => t.hb && t.o === snap.player && t.id !== cap?.id);
     if (!cap || !hubs.length) return;
     const pos: number[] = [];
-    for (const h of hubs) pos.push(px(cap.lon), LAND_H + 0.02, pz(cap.lat), px(h.lon), LAND_H + 0.02, pz(h.lat));
+    for (const h of hubs) pos.push(...segmentsOf([[[cap.lon, cap.lat], [h.lon, h.lat]]], LAND_H + 0.02));
     this.supplyLines = fatLines(pos, 0xf3d68d, 2.4, 0.9);
     this.supplyLines.computeLineDistances();
     this.supplyLines.material.dashed = true;
@@ -1606,7 +1805,7 @@ export class War3D {
       const nx = -dz / l, nz = dx / l;
       if (i > 0) dist += p.distanceTo(pts[i - 1]);
       const width = w * (0.55 + 0.45 * (i / steps));
-      positions.push(p.x + nx * width, LAND_H + 0.012, p.y + nz * width, p.x - nx * width, LAND_H + 0.012, p.y - nz * width);
+      positions.push(p.x + nx * width, groundY(p.x + nx * width, p.y + nz * width) + 0.012, p.y + nz * width, p.x - nx * width, groundY(p.x - nx * width, p.y - nz * width) + 0.012, p.y - nz * width);
       uvs.push(dist / w, 0, dist / w, 1);
       if (i > 0) {
         const k = i * 2;
@@ -1622,9 +1821,9 @@ export class War3D {
     const base = positions.length / 3;
     const nx = -dir.y, nz = dir.x;
     positions.push(
-      end.x + nx * w * 2.1, LAND_H + 0.012, end.y + nz * w * 2.1,
-      end.x - nx * w * 2.1, LAND_H + 0.012, end.y - nz * w * 2.1,
-      end.x + dir.x * tipLen, LAND_H + 0.012, end.y + dir.y * tipLen,
+      end.x + nx * w * 2.1, groundY(end.x, end.y) + 0.012, end.y + nz * w * 2.1,
+      end.x - nx * w * 2.1, groundY(end.x, end.y) + 0.012, end.y - nz * w * 2.1,
+      end.x + dir.x * tipLen, groundY(end.x, end.y) + 0.012, end.y + dir.y * tipLen,
     );
     uvs.push(dist / w, 0, dist / w, 1, (dist + tipLen) / w, 0.5);
     index.push(base, base + 1, base + 2);
@@ -1684,38 +1883,47 @@ export class War3D {
         const row = Math.floor(i / 3) - 1;
         const lx = col * gap + (hash(stack.town + i) - 0.5) * gap * 0.25;
         const lz = row * gap;
-        this.soldiers.push(stack.x + lx * cos + lz * sin, LAND_H, stack.z - lx * sin + lz * cos, yaw, size, color, 0);
+        const sx = stack.x + lx * cos + lz * sin, sz = stack.z - lx * sin + lz * cos;
+        this.soldiers.push(sx, groundY(sx, sz), sz, yaw, size, color, 0);
       }
       const tanks = stack.troops >= 12000 ? 2 : stack.troops >= 5000 ? 1 : 0;
       for (let i = 0; i < tanks; i++) {
         const lx = (i - (tanks - 1) / 2) * size * 1.6;
         const lz = gap * 2.4;
-        this.tanks.push(stack.x + lx * cos + lz * sin, LAND_H, stack.z - lx * sin + lz * cos, yaw, size * 0.9, color, 0);
+        const tx = stack.x + lx * cos + lz * sin, tz = stack.z - lx * sin + lz * cos;
+        this.tanks.push(tx, groundY(tx, tz), tz, yaw, size * 0.9, color, 0);
       }
     }
     this.garrisonCount = this.soldiers.count;
     this.tankCount = this.tanks.count;
-    // 県庁（首都）の街並み。燃えている首都は崩れて黒くなる
+    // 街並み：人口に応じた数と高さのビル。県庁（首都）は多く高く、大都市には高層ビル。燃えている町は崩れて黒くなる
     const capitals = new Set(snap.prefs.map((p) => p.cap));
-    for (const pref of snap.prefs) {
-      const town = snap.towns[pref.cap];
-      if (!town) continue;
-      const x = px(town.lon), z = pz(town.lat);
+    for (const town of snap.towns) {
+      const pop = town.pop ?? 5; // 欧州の州は人口が無いので中くらいの町として扱う
+      const cap = capitals.has(town.id);
+      const n = Math.min(cap ? 14 : 9, Math.max(1, Math.round(pop / 4) + (cap ? 4 : 0)));
+      const x0 = px(town.lon), z0 = pz(town.lat);
       const ruined = this.burning.has(town.id);
-      for (let i = 0; i < 9; i++) {
-        const a = hash(pref.id * 17 + i) * Math.PI * 2;
-        const r = (0.6 + hash(pref.id * 5 + i) * 1.6) * size;
-        const h = (0.5 + hash(pref.id * 3 + i) * 1.6) * size * (ruined ? 0.3 + hash(i) * 0.2 : 1);
-        const bx = x + Math.cos(a) * r - size * 2, bz = z + Math.sin(a) * r;
-        const i2 = this.buildings.push(bx, LAND_H, bz, a, 1, ruined ? "#3a3632" : "#ffffff", 0);
-        if (i2 >= 0) {
-          this.buildings.mesh.setMatrixAt(i2, new THREE.Matrix4().compose(
-            new THREE.Vector3(bx, LAND_H, bz),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(ruined ? (hash(i + 7) - 0.5) * 0.5 : 0, a, 0)),
-            new THREE.Vector3(size * 0.45, h, size * 0.45),
-          ));
-        }
+      for (let i = 0; i < n; i++) {
+        const a = hash(town.id * 17 + i) * Math.PI * 2;
+        const r = (0.5 + hash(town.id * 5 + i) * (0.6 + n * 0.12)) * size;
+        const tall = pop > 40 && hash(town.id + i * 3) > 0.6 ? 2.5 + hash(i * 7 + town.id) * 3 : 0;
+        const h = (0.35 + hash(town.id * 3 + i) * Math.min(1.6, pop / 12) + tall) * size * (cap ? 1.3 : 1) * (ruined ? 0.3 : 1);
+        const bx = x0 + Math.cos(a) * r - size * 1.2, bz = z0 + Math.sin(a) * r;
+        const shade = ruined ? "#3a3632" : ["#ffffff", "#e8e2d6", "#d6dde4", "#f2ebe0"][(town.id + i) % 4];
+        const i2 = this.buildings.push(bx, groundY(bx, bz), bz, a, 1, shade, 0);
+        if (i2 < 0) break;
+        const wide = size * (0.25 + hash(i + town.id * 11) * 0.25) * (tall ? 1.1 : 1);
+        this.buildings.mesh.setMatrixAt(i2, new THREE.Matrix4().compose(
+          new THREE.Vector3(bx, groundY(bx, bz), bz),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(ruined ? (hash(i + 7) - 0.5) * 0.5 : 0, a, 0)),
+          new THREE.Vector3(wide, h, wide),
+        ));
       }
+    }
+    for (const l of this.landmarks) {
+      l.mesh.position.set(l.x, groundY(l.x, l.z), l.z);
+      l.mesh.scale.setScalar(size * 2.6 * l.scale);
     }
     // 全都市に旗。首都はひときわ大きく
     let flags = 0;
@@ -1724,14 +1932,15 @@ export class War3D {
       const big = capitals.has(town.id);
       const fs = big ? 1.05 : 0.42;
       const x = px(town.lon) + size * (big ? -2 : 0.9), z = pz(town.lat);
-      const pole = this.poles.push(x, LAND_H, z, 0, 1, "#ffffff", 0);
+      const gz = groundY(x, z);
+      const pole = this.poles.push(x, gz, z, 0, 1, "#ffffff", 0);
       if (pole >= 0) {
         this.poles.mesh.setMatrixAt(pole, new THREE.Matrix4().compose(
-          new THREE.Vector3(x, LAND_H, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.05 * fs * 1.4, size * 3.4 * fs, size * 0.05 * fs * 1.4),
+          new THREE.Vector3(x, gz, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.05 * fs * 1.4, size * 3.4 * fs, size * 0.05 * fs * 1.4),
         ));
       }
       this.flags.setMatrixAt(flags, new THREE.Matrix4().compose(
-        new THREE.Vector3(x, LAND_H + size * 2.95 * fs, z), new THREE.Quaternion(), new THREE.Vector3(size * fs, size * fs, size * fs),
+        new THREE.Vector3(x, gz + size * 2.95 * fs, z), new THREE.Quaternion(), new THREE.Vector3(size * fs, size * fs, size * fs),
       ));
       const cell = town.o % (ATLAS_GRID * ATLAS_GRID);
       this.flagCells.setXY(flags, (cell % ATLAS_GRID) / ATLAS_GRID, 1 - (Math.floor(cell / ATLAS_GRID) + 1) / ATLAS_GRID);
@@ -1745,7 +1954,7 @@ export class War3D {
     const sel = snap.towns[this.selectedTown];
     this.bigFlag.visible = !!sel;
     if (sel) {
-      this.bigFlag.position.set(px(sel.lon) + size * 1.2, LAND_H + size * 3.2, pz(sel.lat));
+      this.bigFlag.position.set(px(sel.lon) + size * 1.2, groundY(px(sel.lon), pz(sel.lat)) + size * 3.2, pz(sel.lat));
       this.bigFlag.scale.setScalar(size * 1.3);
     }
   }
@@ -1853,7 +2062,7 @@ export class War3D {
 
   private explode(x: number, z: number, power: number): void {
     const s = this.unitBase * 0.67 * this.unitScale * power;
-    const y = LAND_H + s * 0.3;
+    const y = groundY(x, z) + s * 0.3;
     this.fire.emit(x, y + s, z, 0, 0, 0, s * 5, 0.18, 0.5, 0.9, 0.7, 0.45, 0.6, 0.25, 0.05);
     for (let i = 0; i < 16 * power; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1887,7 +2096,7 @@ export class War3D {
     const ring = this.rings.find((r) => !r.visible);
     if (!ring) return;
     ring.visible = true;
-    ring.position.set(x, LAND_H + 0.01, z);
+    ring.position.set(x, groundY(x, z) + 0.01, z);
     ring.userData = { born: this.time.value, size: power };
   }
 
@@ -1915,7 +2124,8 @@ export class War3D {
     this.cars.begin();
     this.airliners.begin();
     if (show && this.snap) {
-      const size = this.unitBase * this.unitScale * 0.9;
+      // 列車と車は部隊より小さく（遠景でも太い棒に見えないように）
+      const size = this.unitBase * Math.min(this.unitScale, 2.5) * 0.55;
       const gauge = size * 0.08;
       for (const [r, path] of this.routePaths.entries()) {
         const total = path.cum[path.cum.length - 1];
@@ -1925,7 +2135,7 @@ export class War3D {
             const d = t * size * 4 + (c / 8) * 2 * total;
             const [x, z, yaw] = this.along(path, d);
             const side = (Math.floor(d / total) % 2 ? 1 : -1) * size * 0.25;
-            this.cars.push(x + Math.cos(yaw) * side, LAND_H + gauge, z - Math.sin(yaw) * side, yaw, size * 0.55, ["#c8c8c8", "#8b1f1a", "#1f3b6b", "#e0e0d6"][(c + r) % 4], 0);
+            this.cars.push(x + Math.cos(yaw) * side, groundY(x, z) + gauge, z - Math.sin(yaw) * side, yaw, size * 0.55, ["#c8c8c8", "#8b1f1a", "#1f3b6b", "#e0e0d6"][(c + r) % 4], 0);
           }
         } else {
           const fast = path.kind === "shinkansen";
@@ -1934,7 +2144,7 @@ export class War3D {
             const head = t * size * (fast ? 9 : 5) + n * total;
             for (let c = 0; c < cars; c++) {
               const [x, z, yaw] = this.along(path, head - c * size * 1.05);
-              this.trains.push(x, LAND_H + gauge, z, yaw, size, c === 0 ? (fast ? "#f2f2f2" : "#3d5c3a") : fast ? "#e8eef2" : "#7c6f5a", 0);
+              this.trains.push(x, groundY(x, z) + gauge, z, yaw, size, c === 0 ? (fast ? "#f2f2f2" : "#3d5c3a") : fast ? "#e8eef2" : "#7c6f5a", 0);
             }
           }
         }
@@ -1947,7 +2157,7 @@ export class War3D {
         const ax = px(a.lon), az = pz(a.lat), bx = px(b.lon), bz = pz(b.lat);
         const len = Math.hypot(bx - ax, bz - az) || 1;
         const p = ((t * size * 6) / len + i * 0.17) % 1;
-        const y = LAND_H + Math.sin(p * Math.PI) * Math.min(len * 0.15, size * 14) + size;
+        const y = groundY(ax + (bx - ax) * p, az + (bz - az) * p) + Math.sin(p * Math.PI) * Math.min(len * 0.15, size * 14) + size;
         const idx = this.airliners.push(ax + (bx - ax) * p, y, az + (bz - az) * p, 0, size * 1.4, "#f4f4f4", 0);
         if (idx >= 0) this.airliners.set(idx, ax + (bx - ax) * p, y, az + (bz - az) * p, Math.atan2(bx - ax, bz - az), size * 1.4);
       }
@@ -1989,10 +2199,11 @@ export class War3D {
         const lx = (i - 1) * size * 1.6, lz = -Math.abs(i - 1) * size * 1.4;
         const x = sx + (ex - sx) * p + Math.cos(yaw) * lx + Math.sin(yaw) * lz;
         const z = sz + (ez - sz) * p - Math.sin(yaw) * lx + Math.cos(yaw) * lz;
-        const idx = this.bombers.push(x, LAND_H + size * 9, z, yaw, size * 1.5, "#ffffff", 0);
-        if (idx >= 0) this.bombers.set(idx, x, LAND_H + size * 9, z, yaw, size * 1.5);
+        const by = groundY(x, z) + size * 9;
+        const idx = this.bombers.push(x, by, z, yaw, size * 1.5, "#ffffff", 0);
+        if (idx >= 0) this.bombers.set(idx, x, by, z, yaw, size * 1.5);
         if (!s.dropped && p > 0.56) {
-          for (let b = 0; b < 4; b++) this.sparks.emit(x, LAND_H + size * 8.5, z, 0, -size * 2, 0, size * 0.5, 0.75, 0, 0.2, 0.2, 0.2);
+          for (let b = 0; b < 4; b++) this.sparks.emit(x, by - size * 0.5, z, 0, -size * 2, 0, size * 0.5, 0.75, 0, 0.2, 0.2, 0.2);
         }
       }
       if (!s.dropped && p > 0.56) {
@@ -2042,15 +2253,30 @@ export class War3D {
       const town = this.snap.towns[id];
       if (!town) continue;
       const x = px(town.lon) + (Math.random() - 0.5) * size * 3, z = pz(town.lat) + (Math.random() - 0.5) * size * 3;
-      this.fire.emit(x, LAND_H + size * 0.3, z, 0, size * 1.2, 0, size * (0.8 + Math.random()), 0.6, 0.8, 1, 0.6, 0.2, 0.6, 0.1, 0.02);
+      this.fire.emit(x, groundY(x, z) + size * 0.3, z, 0, size * 1.2, 0, size * (0.8 + Math.random()), 0.6, 0.8, 1, 0.6, 0.2, 0.6, 0.1, 0.02);
       const g = 0.08 + Math.random() * 0.06;
-      this.smoke.emit(x, LAND_H + size, z, size * 0.4, size * 2.5, 0, size * 1.8, 3.2, 2.5, g, g, g, g * 1.4, g * 1.4, g * 1.4);
+      this.smoke.emit(x, groundY(x, z) + size, z, size * 0.4, size * 2.5, 0, size * 1.8, 3.2, 2.5, g, g, g, g * 1.4, g * 1.4, g * 1.4);
     }
   }
 
   private ignite(townId: number, seconds = 30): void {
     this.burning.set(townId, this.time.value + seconds);
     this.layoutScale = 0;
+  }
+
+  /** 月送り：約3秒で日が沈み、夜が明ける */
+  nightAndDay(): void {
+    this.cycleStart = this.time.value;
+  }
+
+  /** night: 0=昼 1=夜。太陽・空・霧・街明かりをまとめて変える */
+  private applyLight(night: number): void {
+    const dusk = Math.sin(Math.min(night, 1) * Math.PI); // 夕焼け・朝焼けの色は中間で強く
+    this.sun.intensity = 2.4 * (1 - 0.82 * night);
+    this.sun.color.setRGB(1, 0.94 - 0.25 * dusk, 0.85 - 0.45 * dusk).lerp(new THREE.Color(0x8fa8ff), night * 0.7);
+    this.sky.intensity = 1.1 * (1 - 0.7 * night);
+    (this.scene.fog as THREE.Fog).color.copy(FOG_COLOR).multiplyScalar(1 - 0.6 * night);
+    (this.buildings.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = night * 1.8;
   }
 
   // ---------- フレーム ----------
@@ -2093,6 +2319,13 @@ export class War3D {
       }
       ring.scale.setScalar(ring.userData.size * (0.3 + age * 3));
       (ring.material as THREE.MeshBasicMaterial).opacity = (1 - age / life) * 0.55;
+    }
+    if (this.cycleStart >= 0) {
+      const p = (t - this.cycleStart) / 3.2;
+      if (p >= 1) {
+        this.cycleStart = -1;
+        this.applyLight(this.tileMode === "photo" ? 1 : 0);
+      } else this.applyLight(Math.max(this.tileMode === "photo" ? 1 : 0, Math.pow(Math.sin(p * Math.PI), 0.7)));
     }
     this.flashLevel *= Math.exp(-dt * 9);
     this.flash.intensity = this.flashLevel;
@@ -2208,7 +2441,7 @@ export class War3D {
       const p = Math.min(1, sh.t);
       const x = sh.x0 + (sh.x1 - sh.x0) * p;
       const z = sh.z0 + (sh.z1 - sh.z0) * p;
-      const y = LAND_H + Math.sin(p * Math.PI) * sh.h;
+      const y = groundY(sh.x0, sh.z0) * (1 - p) + groundY(sh.x1, sh.z1) * p + Math.sin(p * Math.PI) * sh.h;
       this.fire.emit(x, y, z, 0, 0, 0, s * 0.7, 0.12, -0.5, 1, 0.8, 0.5, 0.9, 0.3, 0.05);
       this.smoke.emit(x, y, z, 0, 0, 0, s * 0.45, 0.8, 1.4, 0.3, 0.29, 0.27);
       if (p >= 1) {
@@ -2239,8 +2472,8 @@ export class War3D {
         const ox = Math.cos(yaw) * side, oz = -Math.sin(yaw) * side;
         if (m.sea && i === 0) this.escorts.push([x + Math.cos(yaw) * size * 2.5, z - Math.sin(yaw) * size * 2.5, yaw]); // 船団の護衛の戦艦
         if (m.sea) this.ships.push(x, -0.005, z, yaw, size * 1.2, m.color, 0);
-        else if (i % 5 === 4) this.tanks.push(x + ox, LAND_H, z + oz, yaw, size * 0.85, m.color, 0);
-        else this.soldiers.push(x + ox, LAND_H, z + oz, yaw, size, m.color, 1);
+        else if (i % 5 === 4) this.tanks.push(x + ox, groundY(x + ox, z + oz), z + oz, yaw, size * 0.85, m.color, 0);
+        else this.soldiers.push(x + ox, groundY(x + ox, z + oz), z + oz, yaw, size, m.color, 1);
       }
     }
     this.soldiers.end();
@@ -2270,7 +2503,7 @@ export class War3D {
         const ang = a - lag;
         const x = cx + Math.cos(ang) * rr + slot * size * 0.2;
         const z = cz + Math.sin(ang) * rr;
-        const y = LAND_H + size * (7 + wing * 1.5);
+        const y = groundY(x, z) + size * (7 + wing * 1.5);
         const idx = this.planes.push(x, y, z, 0, size, color, 0);
         if (idx >= 0) this.planes.set(idx, x, y, z, -ang, size, 0, -0.45);
       }
@@ -2290,7 +2523,7 @@ export class War3D {
     const show = dist > 1.6 * (this.unitBase / 0.045);
     const placed: number[] = [];
     for (const { el, stack } of this.counters) {
-      this.proj.set(stack.x, LAND_H + lift, stack.z).project(this.camera);
+      this.proj.set(stack.x, groundY(stack.x, stack.z) + lift, stack.z).project(this.camera);
       const visible = show && this.proj.z < 1 && Math.abs(this.proj.x) < 1.05 && Math.abs(this.proj.y) < 1.05;
       if (!visible) {
         if (el.style.display !== "none") el.style.display = "none";

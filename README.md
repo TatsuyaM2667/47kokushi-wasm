@@ -29,7 +29,8 @@
 - 1939年の国境：[CShapes 2.0](https://icr.ethz.ch/data/cshapes/)（Schvitz, Rüegger, Girardin, Cederman, Weidmann, Gleditsch）**CC BY-NC-SA 4.0**。`public/data/europe-1939.json` はこれを加工した派生データなので、同じ CC BY-NC-SA 4.0 です（非営利のみ）。
 - 欧州の州・現代の国境：Natural Earth 10m admin-0 / admin-1（パブリックドメイン）。
 - 旗：npm の `region-flags`（パブリックドメイン確認済み）と、Wikimedia Commons の静的ファイル（一度だけ取り込んでリポジトリに同梱）。ファイルごとの出典は `public/data/flags.json`、ゲーム内の「旗と地図の出典」で一覧できます。
-- 交通：`public/data/routes.json` は県庁所在地を結ぶ自作の概略線です。
+- 鉄道：国土数値情報 鉄道データ N02-23（国土交通省、CC BY 4.0）のJR在来線・新幹線を簡略化（`scripts/build-rail.mjs`）。高速道路は県庁所在地を結ぶ自作の概略線。
+- 地形：国土地理院 標高タイル（DEM、ズーム7）を0.02度間隔のグリッドにして同梱（`scripts/build-dem.mjs`）。起伏は約5倍に強調。
 
 ### 1939年の地図の作り方
 

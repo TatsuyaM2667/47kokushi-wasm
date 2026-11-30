@@ -370,21 +370,18 @@ export class EuropeGame {
       return;
     }
     if (!from || from.owner !== state.player || state.ap <= 0) return;
-    if (kind === 0 && state.budget >= 20) {
+    // 行動は行動力だけで行える（お金・兵糧は使わない）
+    if (kind === 0) {
       state.ap -= 1;
-      state.budget -= 20;
       from.economy += 1;
       from.stability = clamp(from.stability - 2, 10, 95);
       this.log(`${this.nameOf(from.id)}の産業に投資した。`);
-    } else if (kind === 1 && state.budget >= 15) {
+    } else if (kind === 1) {
       state.ap -= 1;
-      state.budget -= 15;
       from.stability = clamp(from.stability + 8, 10, 95);
       this.log(`${this.nameOf(from.id)}の民心を安定させた。`);
-    } else if (kind === 2 && state.budget >= 10 && state.food >= 25) {
+    } else if (kind === 2) {
       state.ap -= 1;
-      state.budget -= 10;
-      state.food -= 25;
       from.troops += 900 + from.industry * 180;
       from.stability = clamp(from.stability - 4, 10, 95);
       this.log(`${this.nameOf(from.id)}で動員した。`);
