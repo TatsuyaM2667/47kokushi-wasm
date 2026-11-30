@@ -155,7 +155,8 @@ async function main() {
     const dest = path.join(RAW, `${name}.png`);
     if (!fs.existsSync(dest)) {
       const miss = path.join(CACHE, "miss", slug(file));
-      if (fs.existsSync(miss)) { skipped++; continue; }
+      // OFFLINE=1 は取得済みの画像だけで一覧を作り直す
+      if (process.env.OFFLINE || fs.existsSync(miss)) { skipped++; continue; }
       const res = await politeFetch(thumbUrl(file));
       if (!res?.ok) {
         if (res?.status === 404) fs.writeFileSync(miss, "404");
