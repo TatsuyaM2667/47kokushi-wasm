@@ -24,6 +24,8 @@ const LAND_H = 0.05;
 const ATLAS_GRID = 16;
 const CELL_W = 128;
 const CELL_H = 80;
+// 全都市の旗（世界1939の州数より多めに）
+const FLAG_CAP = 3200;
 const px = (lon: number): number => (lon - LON0) * S * KX;
 const pz = (lat: number): number => -(lat - LAT0) * S;
 const toLon = (x: number): number => x / (S * KX) + LON0;
@@ -159,47 +161,127 @@ function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
-// 高さ1の兵士。脚(aPart=±1)は腰(0.42)を軸にシェーダーで振る。
+const cyl = (rt: number, rb: number, h: number, seg = 10) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const X = Math.PI / 2;
+
+// 高さ1の兵士。脚(aPart=±1)は腰(0.42)を軸にシェーダーで振る。勢力色は軍服(aTint=1)に乗る
 function soldierGeometry(): THREE.BufferGeometry {
+  const helmet = new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
   return merged([
-    part(box(0.13, 0.42, 0.15), [-0.085, 0.21, 0], 0x4a4a3e, 1, 1),
-    part(box(0.13, 0.42, 0.15), [0.085, 0.21, 0], 0x4a4a3e, 1, -1),
-    part(box(0.36, 0.38, 0.22), [0, 0.61, 0], 0xffffff, 1),
-    part(box(0.1, 0.34, 0.13), [-0.23, 0.6, 0.02], 0xe8e8e8, 1),
-    part(box(0.1, 0.34, 0.13), [0.23, 0.6, 0.02], 0xe8e8e8, 1),
-    part(box(0.17, 0.17, 0.17), [0, 0.885, 0], 0xd9b08a, 0),
-    part(box(0.25, 0.08, 0.27), [0, 0.985, 0], 0x9a9a8c, 1),
-    part(box(0.28, 0.28, 0.12), [0, 0.64, -0.16], 0x51503f, 0),
-    part(box(0.045, 0.045, 0.62), [0.25, 0.66, 0.16], 0x3a2a1c, 0, 0, [0.5, 0, 0]),
+    part(box(0.12, 0.3, 0.14), [-0.085, 0.27, 0], 0xb5b5a8, 1, 1),
+    part(box(0.12, 0.3, 0.14), [0.085, 0.27, 0], 0xb5b5a8, 1, -1),
+    part(box(0.13, 0.13, 0.19), [-0.085, 0.065, 0.02], 0x2a2018, 0, 1),
+    part(box(0.13, 0.13, 0.19), [0.085, 0.065, 0.02], 0x2a2018, 0, -1),
+    part(box(0.34, 0.36, 0.21), [0, 0.6, 0], 0xffffff, 1),
+    part(box(0.35, 0.05, 0.22), [0, 0.44, 0], 0x3b2a1a, 0),
+    part(box(0.09, 0.32, 0.12), [-0.22, 0.6, 0.03], 0xeeeeee, 1),
+    part(box(0.09, 0.32, 0.12), [0.22, 0.6, 0.03], 0xeeeeee, 1),
+    part(box(0.08, 0.06, 0.08), [0, 0.8, 0], 0xc99a74, 0),
+    part(box(0.16, 0.16, 0.16), [0, 0.885, 0], 0xd9ab83, 0),
+    part(helmet, [0, 0.93, 0], 0x8f8f80, 1),
+    part(cyl(0.15, 0.15, 0.02, 12), [0, 0.93, 0], 0x7d7d70, 1),
+    part(box(0.26, 0.28, 0.12), [0, 0.63, -0.16], 0x4f4c3a, 0),
+    part(box(0.22, 0.08, 0.1), [0, 0.8, -0.15], 0x6b6552, 0),
+    part(box(0.04, 0.04, 0.58), [0.24, 0.67, 0.13], 0x2b2b2b, 0, 0, [0.5, 0, 0]),
+    part(box(0.05, 0.07, 0.2), [0.24, 0.55, -0.08], 0x5a3b22, 0, 0, [0.5, 0, 0]),
   ]);
 }
 
 function tankGeometry(): THREE.BufferGeometry {
-  return merged([
-    part(box(0.62, 0.22, 1.05), [0, 0.18, 0], 0xffffff, 1),
-    part(box(0.18, 0.2, 1.12), [-0.37, 0.12, 0], 0x262622, 0),
-    part(box(0.18, 0.2, 1.12), [0.37, 0.12, 0], 0x262622, 0),
-    part(box(0.44, 0.2, 0.5), [0, 0.39, -0.06], 0xdddddd, 1),
-    part(new THREE.CylinderGeometry(0.045, 0.05, 0.7, 8), [0, 0.41, 0.48], 0x2c2c28, 0, 0, [Math.PI / 2, 0, 0]),
-  ]);
+  const parts = [
+    part(box(0.6, 0.18, 0.86), [0, 0.22, -0.04], 0xffffff, 1),
+    part(box(0.6, 0.14, 0.3), [0, 0.26, 0.5], 0xe6e6e6, 1, 0, [-0.55, 0, 0]),
+    part(box(0.2, 0.17, 1.1), [-0.37, 0.12, 0], 0x22221e, 0),
+    part(box(0.2, 0.17, 1.1), [0.37, 0.12, 0], 0x22221e, 0),
+    part(box(0.22, 0.04, 1.06), [-0.37, 0.22, 0], 0xd0d0d0, 1),
+    part(box(0.22, 0.04, 1.06), [0.37, 0.22, 0], 0xd0d0d0, 1),
+    part(cyl(0.21, 0.24, 0.17, 12), [0, 0.39, -0.06], 0xdedede, 1),
+    part(cyl(0.07, 0.07, 0.05, 8), [0.08, 0.5, -0.12], 0xbdbdbd, 1),
+    part(cyl(0.04, 0.045, 0.62, 8), [0, 0.4, 0.42], 0x2c2c28, 0, 0, [X, 0, 0]),
+    part(cyl(0.06, 0.06, 0.08, 8), [0, 0.4, 0.74], 0x2c2c28, 0, 0, [X, 0, 0]),
+  ];
+  for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+    parts.push(part(cyl(0.075, 0.075, 0.05, 10), [side * 0.48, 0.1, -0.4 + i * 0.2], 0x3a3a34, 0, 0, [0, 0, X]));
+  }
+  return merged(parts);
 }
 
+/** 兵員輸送船 */
 function shipGeometry(): THREE.BufferGeometry {
   return merged([
     part(box(0.5, 0.22, 1.9), [0, 0.11, 0], 0x5b6168, 0),
-    part(new THREE.ConeGeometry(0.25, 0.5, 4), [0, 0.11, 1.18], 0x5b6168, 0, 0, [Math.PI / 2, Math.PI / 4, 0]),
+    part(new THREE.ConeGeometry(0.25, 0.5, 4), [0, 0.11, 1.18], 0x5b6168, 0, 0, [X, Math.PI / 4, 0]),
     part(box(0.36, 0.3, 0.6), [0, 0.37, -0.1], 0xffffff, 1),
     part(box(0.12, 0.34, 0.12), [0, 0.6, -0.25], 0x30302c, 0),
     part(box(0.2, 0.12, 0.3), [0, 0.3, 0.55], 0xdddddd, 1),
   ]);
 }
 
+/** 戦艦：三連装砲塔、艦橋、煙突 */
+function battleshipGeometry(): THREE.BufferGeometry {
+  const gray = 0x6c737b;
+  const parts = [
+    part(box(0.56, 0.2, 2.4), [0, 0.1, 0], gray, 0),
+    part(new THREE.ConeGeometry(0.28, 0.7, 4), [0, 0.1, 1.55], gray, 0, 0, [X, Math.PI / 4, 0]),
+    part(box(0.5, 0.02, 2.3), [0, 0.21, 0], 0x8a7a62, 0),
+    part(box(0.26, 0.42, 0.34), [0, 0.42, 0.1], 0xd6d6d6, 1),
+    part(box(0.16, 0.26, 0.18), [0, 0.74, 0.12], 0xbebebe, 1),
+    part(cyl(0.01, 0.01, 0.4, 4), [0, 1.0, 0.12], 0x222222, 0),
+    part(cyl(0.08, 0.09, 0.34, 10), [0, 0.42, -0.32], 0x30302c, 0),
+  ];
+  for (const z of [0.72, 0.42, -0.78]) {
+    parts.push(part(cyl(0.14, 0.15, 0.1, 10), [0, 0.27, z], 0xcfcfcf, 1));
+    for (const dx of [-0.05, 0, 0.05]) parts.push(part(cyl(0.015, 0.015, 0.36, 6), [dx, 0.29, z + (z > 0 ? 0.2 : -0.2)], 0x2c2c28, 0, 0, [X, 0, 0]));
+  }
+  return merged(parts);
+}
+
+/** 戦闘機：先細りの胴体、風防、プロペラ */
 function planeGeometry(): THREE.BufferGeometry {
   return merged([
-    part(new THREE.CylinderGeometry(0.07, 0.04, 0.9, 6), [0, 0, 0], 0xffffff, 1, 0, [Math.PI / 2, 0, 0]),
-    part(box(1.0, 0.03, 0.22), [0, 0, 0.08], 0xdddddd, 1),
-    part(box(0.36, 0.03, 0.12), [0, 0, -0.38], 0xdddddd, 1),
-    part(box(0.03, 0.16, 0.12), [0, 0.08, -0.38], 0xdddddd, 1),
+    part(cyl(0.07, 0.035, 0.9, 10), [0, 0, -0.05], 0xffffff, 1, 0, [X, 0, 0]),
+    part(cyl(0.075, 0.07, 0.12, 10), [0, 0, 0.44], 0x3a3a36, 0, 0, [X, 0, 0]),
+    part(cyl(0.22, 0.22, 0.01, 16), [0, 0, 0.51], 0x999999, 0, 0, [X, 0, 0]),
+    part(new THREE.SphereGeometry(0.055, 8, 6), [0, 0.06, 0.1], 0x9cc6e0, 0),
+    part(box(1.05, 0.025, 0.2), [0, -0.01, 0.1], 0xe8e8e8, 1),
+    part(box(0.36, 0.02, 0.11), [0, 0.01, -0.44], 0xe8e8e8, 1),
+    part(box(0.02, 0.15, 0.12), [0, 0.08, -0.44], 0xe8e8e8, 1),
+    part(new THREE.SphereGeometry(0.06, 8, 6), [0.32, -0.01, 0.12], 0xb71c1c, 0),
+    part(new THREE.SphereGeometry(0.06, 8, 6), [-0.32, -0.01, 0.12], 0xb71c1c, 0),
+  ]);
+}
+
+/** 爆撃機：双発・双尾翼 */
+function bomberGeometry(): THREE.BufferGeometry {
+  const body = 0x6d7062;
+  return merged([
+    part(cyl(0.11, 0.06, 1.3, 10), [0, 0, 0], body, 0, 0, [X, 0, 0]),
+    part(new THREE.SphereGeometry(0.11, 8, 6), [0, 0, 0.65], 0x9cc6e0, 0),
+    part(box(1.7, 0.035, 0.3), [0, 0, 0.12], body, 0),
+    part(cyl(0.06, 0.06, 0.3, 8), [0.42, -0.02, 0.24], 0x3a3a36, 0, 0, [X, 0, 0]),
+    part(cyl(0.06, 0.06, 0.3, 8), [-0.42, -0.02, 0.24], 0x3a3a36, 0, 0, [X, 0, 0]),
+    part(box(0.6, 0.025, 0.14), [0, 0.02, -0.6], body, 0),
+    part(box(0.02, 0.2, 0.14), [0.29, 0.1, -0.6], body, 0),
+    part(box(0.02, 0.2, 0.14), [-0.29, 0.1, -0.6], body, 0),
+    part(box(0.5, 0.01, 0.08), [0, 0.04, 0.12], 0xffffff, 1),
+  ]);
+}
+
+/** 列車1両（機関車は勢力色、客車は灰） */
+function trainCarGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(0.3, 0.28, 1.0), [0, 0.2, 0], 0xffffff, 1),
+    part(box(0.32, 0.05, 1.02), [0, 0.36, 0], 0x4a4a4a, 0),
+    part(box(0.31, 0.06, 0.9), [0, 0.26, 0], 0x203040, 0),
+    part(box(0.26, 0.06, 0.96), [0, 0.03, 0], 0x1c1c1c, 0),
+  ]);
+}
+
+function carGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(0.36, 0.14, 0.72), [0, 0.11, 0], 0xffffff, 1),
+    part(box(0.32, 0.12, 0.38), [0, 0.24, -0.04], 0x9cc6e0, 0),
+    part(box(0.4, 0.07, 0.7), [0, 0.04, 0], 0x161616, 0),
   ]);
 }
 
@@ -485,6 +567,20 @@ export class War3D {
   private readonly tanks: Units;
   private readonly ships: Units;
   private readonly planes: Units;
+  private readonly warships: Units;
+  private readonly bombers: Units;
+  private readonly trains: Units;
+  private readonly cars: Units;
+  private readonly airliners: Units;
+  /** 交通：鉄道・高速道路の折れ線（ワールド座標、累積距離つき） */
+  private routePaths: { kind: string; pts: [number, number][]; cum: number[] }[] = [];
+  /** 爆撃隊の出撃 */
+  private sorties: { x0: number; z0: number; x1: number; z1: number; start: number; dur: number; dropped: boolean }[] = [];
+  /** 艦砲射撃中の艦隊 */
+  private fleets: { x: number; z: number; tx: number; tz: number; yaw: number; until: number; nextShot: number }[] = [];
+  /** 燃えている町 → 鎮火する時刻 */
+  private burning = new Map<number, number>();
+  private readonly escorts: [number, number, number][] = [];
   private readonly buildings: Units;
   private readonly flags: THREE.InstancedMesh;
   private readonly poles: Units;
@@ -530,7 +626,7 @@ export class War3D {
   private flagLabel = "";
   private readonly atlasCanvas = document.createElement("canvas");
   private readonly atlasTexture = new THREE.CanvasTexture(this.atlasCanvas);
-  private readonly flagCells = new THREE.InstancedBufferAttribute(new Float32Array(120), 2);
+  private readonly flagCells = new THREE.InstancedBufferAttribute(new Float32Array(FLAG_CAP * 2), 2);
   private flagUrls: (string | null)[] = [];
   private readonly flagDrawn = new Set<number>();
   private atlasVersion = 0;
@@ -586,11 +682,16 @@ export class War3D {
     this.tanks = new Units(tankGeometry(), unitMaterial(this.time), 260);
     this.ships = new Units(shipGeometry(), unitMaterial(this.time), 80);
     this.planes = new Units(planeGeometry(), unitMaterial(this.time), 40);
+    this.warships = new Units(battleshipGeometry(), unitMaterial(this.time), 60);
+    this.bombers = new Units(bomberGeometry(), unitMaterial(this.time), 90);
+    this.trains = new Units(trainCarGeometry(), unitMaterial(this.time), 400);
+    this.cars = new Units(carGeometry(), unitMaterial(this.time), 400);
+    this.airliners = new Units(planeGeometry(), unitMaterial(this.time), 40);
     const buildingMaterial = new THREE.MeshStandardMaterial({
       color: 0x8d8b82, roughness: 0.8, emissive: 0xffc070, emissiveIntensity: 0,
     });
     this.buildings = new Units(buildingGeometry(), buildingMaterial, 520);
-    this.poles = new Units(buildingGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2a26 }), 60);
+    this.poles = new Units(buildingGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2a26 }), FLAG_CAP);
     this.atlasCanvas.width = CELL_W * ATLAS_GRID;
     this.atlasCanvas.height = CELL_H * ATLAS_GRID;
     this.atlasTexture.colorSpace = THREE.SRGBColorSpace;
@@ -603,6 +704,7 @@ export class War3D {
     this.bigFlag = this.makeBigFlag();
     this.scene.add(
       this.soldiers.mesh, this.tanks.mesh, this.ships.mesh, this.planes.mesh,
+      this.warships.mesh, this.bombers.mesh, this.trains.mesh, this.cars.mesh, this.airliners.mesh,
       this.buildings.mesh, this.poles.mesh, this.flags, this.bigFlag, this.arrows,
       this.fire.points, this.sparks.points, this.smoke.points,
     );
@@ -679,7 +781,7 @@ export class War3D {
            transformed.y -= position.x * 0.06;`,
         );
     };
-    const flags = new THREE.InstancedMesh(geometry, material, 60);
+    const flags = new THREE.InstancedMesh(geometry, material, FLAG_CAP);
     flags.count = 0;
     flags.frustumCulled = false;
     flags.castShadow = true;
@@ -747,6 +849,12 @@ export class War3D {
     const kinds: Record<RouteData["kind"], [number, number]> = {
       highway: [0xd39845, 2.2], shinkansen: [0xf0d98a, 1.8], rail: [0x8fb3a0, 1.4],
     };
+    this.routePaths = routes.routes.map((r) => {
+      const pts = r.points.map(([lon, lat]) => [px(lon), pz(lat)] as [number, number]);
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      return { kind: r.kind, pts, cum };
+    });
     for (const kind of Object.keys(kinds) as RouteData["kind"][]) {
       const lines = routes.routes.filter((r) => r.kind === kind).map((r) => r.points as number[][]);
       if (!lines.length) continue;
@@ -818,6 +926,9 @@ export class War3D {
     }
     this.queue = [];
     this.shells = [];
+    this.sorties = [];
+    this.fleets = [];
+    this.burning.clear();
     this.townAnim.clear();
     this.layoutScale = 0;
   }
@@ -1180,6 +1291,10 @@ export class War3D {
     const glow = new THREE.Color(colorOf(player)).multiplyScalar(2.2);
     this.frontBorders = fatLines(segmentsOf(linesOf(front), LAND_H + 0.007), glow.getHex(), 2.2, 0.95);
     this.frontBorders.material.color.copy(glow);
+    this.frontBorders.computeLineDistances();
+    this.frontBorders.material.dashed = true;
+    this.frontBorders.material.dashSize = this.unitBase * 5;
+    this.frontBorders.material.gapSize = this.unitBase * 2.5;
     this.addLine(this.ownerBorders);
     this.addLine(this.frontBorders);
     this.resize();
@@ -1196,7 +1311,7 @@ export class War3D {
 
   setUnitsVisible(visible: boolean): void {
     this.unitsVisible = visible;
-    for (const m of [this.soldiers.mesh, this.tanks.mesh, this.ships.mesh, this.planes.mesh]) m.visible = visible;
+    for (const m of [this.soldiers.mesh, this.tanks.mesh, this.ships.mesh, this.planes.mesh, this.warships.mesh, this.bombers.mesh]) m.visible = visible;
     this.countersEl.hidden = !visible;
   }
 
@@ -1551,40 +1666,45 @@ export class War3D {
     }
     this.garrisonCount = this.soldiers.count;
     this.tankCount = this.tanks.count;
-    // 県庁の街並みと旗
-    let flags = 0;
+    // 県庁（首都）の街並み。燃えている首都は崩れて黒くなる
+    const capitals = new Set(snap.prefs.map((p) => p.cap));
     for (const pref of snap.prefs) {
       const town = snap.towns[pref.cap];
       if (!town) continue;
       const x = px(town.lon), z = pz(town.lat);
+      const ruined = this.burning.has(town.id);
       for (let i = 0; i < 9; i++) {
         const a = hash(pref.id * 17 + i) * Math.PI * 2;
         const r = (0.6 + hash(pref.id * 5 + i) * 1.6) * size;
-        const h = (0.5 + hash(pref.id * 3 + i) * 1.6) * size;
-        const i2 = this.buildings.push(x + Math.cos(a) * r - size * 2, LAND_H, z + Math.sin(a) * r, a, 1, "#ffffff", 0);
+        const h = (0.5 + hash(pref.id * 3 + i) * 1.6) * size * (ruined ? 0.3 + hash(i) * 0.2 : 1);
+        const bx = x + Math.cos(a) * r - size * 2, bz = z + Math.sin(a) * r;
+        const i2 = this.buildings.push(bx, LAND_H, bz, a, 1, ruined ? "#3a3632" : "#ffffff", 0);
         if (i2 >= 0) {
-          this.buildings.mesh.setMatrixAt(
-            i2,
-            new THREE.Matrix4().compose(
-              new THREE.Vector3(x + Math.cos(a) * r - size * 2, LAND_H, z + Math.sin(a) * r),
-              new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)),
-              new THREE.Vector3(size * 0.45, h, size * 0.45),
-            ),
-          );
+          this.buildings.mesh.setMatrixAt(i2, new THREE.Matrix4().compose(
+            new THREE.Vector3(bx, LAND_H, bz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(ruined ? (hash(i + 7) - 0.5) * 0.5 : 0, a, 0)),
+            new THREE.Vector3(size * 0.45, h, size * 0.45),
+          ));
         }
       }
-      const pole = this.poles.push(x - size * 2, LAND_H, z, 0, 1, "#ffffff", 0);
+    }
+    // 全都市に旗。首都はひときわ大きく
+    let flags = 0;
+    for (const town of snap.towns) {
+      if (flags >= FLAG_CAP) break;
+      const big = capitals.has(town.id);
+      const fs = big ? 1.05 : 0.42;
+      const x = px(town.lon) + size * (big ? -2 : 0.9), z = pz(town.lat);
+      const pole = this.poles.push(x, LAND_H, z, 0, 1, "#ffffff", 0);
       if (pole >= 0) {
-        this.poles.mesh.setMatrixAt(
-          pole,
-          new THREE.Matrix4().compose(new THREE.Vector3(x - size * 2, LAND_H, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.06, size * 2.6, size * 0.06)),
-        );
+        this.poles.mesh.setMatrixAt(pole, new THREE.Matrix4().compose(
+          new THREE.Vector3(x, LAND_H, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.05 * fs * 1.4, size * 3.4 * fs, size * 0.05 * fs * 1.4),
+        ));
       }
-      this.flags.setMatrixAt(
-        flags,
-        new THREE.Matrix4().compose(new THREE.Vector3(x - size * 2, LAND_H + size * 2.25, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.7, size * 0.7, size * 0.7)),
-      );
-      const cell = pref.owner % (ATLAS_GRID * ATLAS_GRID);
+      this.flags.setMatrixAt(flags, new THREE.Matrix4().compose(
+        new THREE.Vector3(x, LAND_H + size * 2.95 * fs, z), new THREE.Quaternion(), new THREE.Vector3(size * fs, size * fs, size * fs),
+      ));
+      const cell = town.o % (ATLAS_GRID * ATLAS_GRID);
       this.flagCells.setXY(flags, (cell % ATLAS_GRID) / ATLAS_GRID, 1 - (Math.floor(cell / ATLAS_GRID) + 1) / ATLAS_GRID);
       flags++;
     }
@@ -1625,6 +1745,8 @@ export class War3D {
       for (let k = 0; k < 6; k++) {
         this.queue.push({ at: now + delay + k * 0.18, run: () => this.fireShell(x0, z0, x1, z1, k === 5 && captured) });
       }
+      this.queue.push({ at: now + delay, run: () => this.launchSortie(x0, z0, x1, z1) });
+      if (o.sea) this.queue.push({ at: now + delay, run: () => this.launchFleet(x0, z0, x1, z1) });
       if (captured) {
         handled.add(o.to);
         const from = new THREE.Color().copy(this.baseColor(o.to, prev.towns[o.to]?.o ?? 0, c));
@@ -1632,6 +1754,7 @@ export class War3D {
           at: now + delay + 1.6,
           run: () => {
             this.townAnim.set(o.to, { from, to: this.baseColor(o.to, this.owners[o.to], new THREE.Color()), start: this.time.value });
+            this.ignite(o.to);
             this.shockwave(x1, z1, this.unitBase * 0.67 * this.unitScale * 6);
           },
         });
@@ -1662,12 +1785,14 @@ export class War3D {
       if (src) {
         const x0 = px(src.lon), z0 = pz(src.lat);
         for (let k = 0; k < 4; k++) this.queue.push({ at: now + delay + k * 0.2, run: () => this.fireShell(x0, z0, x1, z1, k === 3) });
+        if (i < 4) this.queue.push({ at: now + delay, run: () => this.launchSortie(x0, z0, x1, z1) });
       }
       this.queue.push({
         at: now + delay + (src ? 1.7 : 0),
         run: () => {
           if (!src) this.explode(x1, z1, 0.8);
           this.townAnim.set(id, { from, to: this.baseColor(id, this.owners[id], new THREE.Color()), start: this.time.value });
+          if (i < 12) this.ignite(id);
         },
       });
     }
@@ -1684,6 +1809,7 @@ export class War3D {
     const now = this.time.value;
     const x0 = px(a.lon), z0 = pz(a.lat), x1 = px(b.lon), z1 = pz(b.lat);
     for (let k = 0; k < 6; k++) this.queue.push({ at: now + k * 0.2, run: () => this.fireShell(x0, z0, x1, z1, false) });
+    this.launchSortie(x0, z0, x1, z1);
   }
 
   private fireShell(x0: number, z0: number, x1: number, z1: number, big: boolean): void {
@@ -1734,6 +1860,168 @@ export class War3D {
     ring.visible = true;
     ring.position.set(x, LAND_H + 0.01, z);
     ring.userData = { born: this.time.value, size: power };
+  }
+
+
+  // ---------- 交通（鉄道・高速道路・空路） ----------
+  /** 折れ線の距離 d の位置と向き（d は 0〜全長で往復させる） */
+  private along(path: { pts: [number, number][]; cum: number[] }, d: number): [number, number, number] {
+    const total = path.cum[path.cum.length - 1];
+    let u = ((d % (2 * total)) + 2 * total) % (2 * total);
+    const back = u > total;
+    if (back) u = 2 * total - u;
+    let i = 1;
+    while (i < path.cum.length - 1 && path.cum[i] < u) i++;
+    const [ax, az] = path.pts[i - 1], [bx, bz] = path.pts[i];
+    const seg = path.cum[i] - path.cum[i - 1] || 1;
+    const f = (u - path.cum[i - 1]) / seg;
+    const yaw = Math.atan2(bx - ax, bz - az) + (back ? Math.PI : 0);
+    return [ax + (bx - ax) * f, az + (bz - az) * f, yaw];
+  }
+
+  private animateTraffic(t: number, dist: number): void {
+    const k = this.unitBase / 0.045;
+    const show = this.unitsVisible && dist < 30 * k;
+    this.trains.begin();
+    this.cars.begin();
+    this.airliners.begin();
+    if (show && this.snap) {
+      const size = this.unitBase * this.unitScale * 0.9;
+      const gauge = size * 0.08;
+      for (const [r, path] of this.routePaths.entries()) {
+        const total = path.cum[path.cum.length - 1];
+        if (path.kind === "highway") {
+          // 上下線に数台ずつ
+          for (let c = 0; c < 8; c++) {
+            const d = t * size * 4 + (c / 8) * 2 * total;
+            const [x, z, yaw] = this.along(path, d);
+            const side = (Math.floor(d / total) % 2 ? 1 : -1) * size * 0.25;
+            this.cars.push(x + Math.cos(yaw) * side, LAND_H + gauge, z - Math.sin(yaw) * side, yaw, size * 0.55, ["#c8c8c8", "#8b1f1a", "#1f3b6b", "#e0e0d6"][(c + r) % 4], 0);
+          }
+        } else {
+          const fast = path.kind === "shinkansen";
+          const cars = fast ? 8 : 5;
+          for (let n = 0; n < (fast ? 2 : 1); n++) {
+            const head = t * size * (fast ? 9 : 5) + n * total;
+            for (let c = 0; c < cars; c++) {
+              const [x, z, yaw] = this.along(path, head - c * size * 1.05);
+              this.trains.push(x, LAND_H + gauge, z, yaw, size, c === 0 ? (fast ? "#f2f2f2" : "#3d5c3a") : fast ? "#e8eef2" : "#7c6f5a", 0);
+            }
+          }
+        }
+      }
+      // 空路：県庁（首都）どうしを旅客機が行き交う
+      const caps = this.snap.prefs.map((p) => this.snap?.towns[p.cap]).filter((x): x is NonNullable<typeof x> => !!x);
+      for (let i = 0; i < Math.min(10, caps.length); i++) {
+        const a = caps[(i * 7) % caps.length], b = caps[(i * 13 + 5) % caps.length];
+        if (a === b) continue;
+        const ax = px(a.lon), az = pz(a.lat), bx = px(b.lon), bz = pz(b.lat);
+        const len = Math.hypot(bx - ax, bz - az) || 1;
+        const p = ((t * size * 6) / len + i * 0.17) % 1;
+        const y = LAND_H + Math.sin(p * Math.PI) * Math.min(len * 0.15, size * 14) + size;
+        const idx = this.airliners.push(ax + (bx - ax) * p, y, az + (bz - az) * p, 0, size * 1.4, "#f4f4f4", 0);
+        if (idx >= 0) this.airliners.set(idx, ax + (bx - ax) * p, y, az + (bz - az) * p, Math.atan2(bx - ax, bz - az), size * 1.4);
+      }
+    }
+    this.trains.end();
+    this.cars.end();
+    this.airliners.end();
+  }
+
+  // ---------- 爆撃・艦砲射撃・炎上 ----------
+  /** 攻撃元から目標へ爆撃機3機の編隊を飛ばす（戦闘機の有無に関係なく出す演出） */
+  private launchSortie(x0: number, z0: number, x1: number, z1: number): void {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    this.sorties.push({ x0, z0, x1, z1, start: this.time.value, dur: 2.2 + len * 0.05, dropped: false });
+  }
+
+  /** 沖合に戦艦2隻を置き、目標へ艦砲射撃させる */
+  private launchFleet(x0: number, z0: number, x1: number, z1: number): void {
+    const len = Math.hypot(x0 - x1, z0 - z1) || 1;
+    const off = Math.min(len * 0.35, this.unitBase * this.unitScale * 22);
+    const dx = (x0 - x1) / len, dz = (z0 - z1) / len;
+    for (const side of [-1, 1]) {
+      const x = x1 + dx * off - dz * side * off * 0.25, z = z1 + dz * off + dx * side * off * 0.25;
+      this.fleets.push({ x, z, tx: x1, tz: z1, yaw: Math.atan2(x1 - x, z1 - z), until: this.time.value + 4.5, nextShot: this.time.value + 0.3 * (side + 1) });
+    }
+  }
+
+  private animateSorties(t: number): void {
+    this.bombers.begin();
+    const size = this.unitBase * this.unitScale;
+    this.sorties = this.sorties.filter((s) => t - s.start < s.dur);
+    for (const s of this.sorties) {
+      // 攻撃元の手前から目標の先まで飛び抜ける。目標の真上（p≈0.6）で投弾
+      const p = (t - s.start) / s.dur;
+      const sx = s.x0 - (s.x1 - s.x0) * 0.3, sz = s.z0 - (s.z1 - s.z0) * 0.3;
+      const ex = s.x1 + (s.x1 - s.x0) * 0.4, ez = s.z1 + (s.z1 - s.z0) * 0.4;
+      const yaw = Math.atan2(ex - sx, ez - sz);
+      for (let i = 0; i < 3; i++) {
+        const lx = (i - 1) * size * 1.6, lz = -Math.abs(i - 1) * size * 1.4;
+        const x = sx + (ex - sx) * p + Math.cos(yaw) * lx + Math.sin(yaw) * lz;
+        const z = sz + (ez - sz) * p - Math.sin(yaw) * lx + Math.cos(yaw) * lz;
+        const idx = this.bombers.push(x, LAND_H + size * 9, z, yaw, size * 1.5, "#ffffff", 0);
+        if (idx >= 0) this.bombers.set(idx, x, LAND_H + size * 9, z, yaw, size * 1.5);
+        if (!s.dropped && p > 0.56) {
+          for (let b = 0; b < 4; b++) this.sparks.emit(x, LAND_H + size * 8.5, z, 0, -size * 2, 0, size * 0.5, 0.75, 0, 0.2, 0.2, 0.2);
+        }
+      }
+      if (!s.dropped && p > 0.56) {
+        s.dropped = true;
+        for (let b = 0; b < 5; b++) {
+          const jx = (hash(b + s.start) - 0.5) * size * 5, jz = (hash(b * 3 + s.start) - 0.5) * size * 5;
+          this.queue.push({ at: t + 0.7 + b * 0.12, run: () => this.explode(s.x1 + jx, s.z1 + jz, 0.7) });
+        }
+      }
+    }
+    this.bombers.end();
+  }
+
+  private animateFleets(t: number): void {
+    this.warships.begin();
+    const size = this.unitBase * this.unitScale;
+    this.fleets = this.fleets.filter((f) => t < f.until);
+    for (const [x, z, yaw] of this.escorts) this.warships.push(x, -0.005, z, yaw, size * 2.2, "#ffffff", 0);
+    for (const f of this.fleets) {
+      const bob = Math.sin(t * 2 + f.x) * size * 0.05;
+      const idx = this.warships.push(f.x, -0.005 + bob, f.z, f.yaw, size * 2.2, "#ffffff", 0);
+      if (idx >= 0) this.warships.set(idx, f.x, -0.005 + bob, f.z, f.yaw, size * 2.2, 0, Math.sin(t * 1.3 + f.z) * 0.03);
+      if (t >= f.nextShot) {
+        f.nextShot = t + 0.55;
+        // 砲口の閃光と砲煙、そして目標への砲弾
+        this.fire.emit(f.x + Math.sin(f.yaw) * size * 1.5, size * 0.9, f.z + Math.cos(f.yaw) * size * 1.5, 0, 0, 0, size * 3, 0.15, 0.4, 1, 0.85, 0.5, 1, 0.4, 0.1);
+        this.smoke.emit(f.x, size * 0.9, f.z, 0, size * 0.6, 0, size * 1.6, 1.6, 1.5, 0.5, 0.5, 0.48);
+        this.fireShell(f.x, f.z, f.tx, f.tz, false);
+      }
+    }
+    this.warships.end();
+  }
+
+  /** 燃えている町から炎と黒煙を上げ続ける */
+  private animateBurning(): void {
+    if (!this.burning.size || !this.snap) return;
+    const t = this.time.value;
+    const size = this.unitBase * this.unitScale;
+    let n = 0;
+    for (const [id, until] of this.burning) {
+      if (t > until) {
+        this.burning.delete(id);
+        this.layoutScale = 0; // 崩れた首都の建物を元に戻す
+        continue;
+      }
+      if (n++ > 40 || Math.random() > 0.5) continue;
+      const town = this.snap.towns[id];
+      if (!town) continue;
+      const x = px(town.lon) + (Math.random() - 0.5) * size * 3, z = pz(town.lat) + (Math.random() - 0.5) * size * 3;
+      this.fire.emit(x, LAND_H + size * 0.3, z, 0, size * 1.2, 0, size * (0.8 + Math.random()), 0.6, 0.8, 1, 0.6, 0.2, 0.6, 0.1, 0.02);
+      const g = 0.08 + Math.random() * 0.06;
+      this.smoke.emit(x, LAND_H + size, z, size * 0.4, size * 2.5, 0, size * 1.8, 3.2, 2.5, g, g, g, g * 1.4, g * 1.4, g * 1.4);
+    }
+  }
+
+  private ignite(townId: number, seconds = 30): void {
+    this.burning.set(townId, this.time.value + seconds);
+    this.layoutScale = 0;
   }
 
   // ---------- フレーム ----------
@@ -1801,6 +2089,16 @@ export class War3D {
     }
     this.animateMarches(t);
     this.animatePlanes(t);
+    this.animateTraffic(t, dist);
+    this.animateSorties(t);
+    this.animateFleets(t);
+    this.animateBurning();
+    if (this.frontBorders) {
+      // HOI4風：前線は流れる破線で脈打つ
+      const m = this.frontBorders.material;
+      m.dashOffset -= dt * this.unitBase * 8;
+      m.opacity = 0.7 + 0.3 * Math.sin(t * 3);
+    }
 
     // 遠近に応じた表示
     const near = THREE.MathUtils.clamp((26 * k - dist) / (14 * k), 0, 1);
@@ -1895,6 +2193,7 @@ export class War3D {
     this.soldiers.count = this.garrisonCount;
     this.tanks.count = this.tankCount;
     this.ships.begin();
+    this.escorts.length = 0;
     for (const m of this.marches) {
       const speed = (this.unitBase * 4 * this.unitScale) / m.len;
       const span = Math.min(0.5, (m.n * size * 1.3) / m.len);
@@ -1908,6 +2207,7 @@ export class War3D {
         const yaw = Math.atan2(dx, dz);
         const side = ((i % 2) - 0.5) * size * 0.9;
         const ox = Math.cos(yaw) * side, oz = -Math.sin(yaw) * side;
+        if (m.sea && i === 0) this.escorts.push([x + Math.cos(yaw) * size * 2.5, z - Math.sin(yaw) * size * 2.5, yaw]); // 船団の護衛の戦艦
         if (m.sea) this.ships.push(x, -0.005, z, yaw, size * 1.2, m.color, 0);
         else if (i % 5 === 4) this.tanks.push(x + ox, LAND_H, z + oz, yaw, size * 0.85, m.color, 0);
         else this.soldiers.push(x + ox, LAND_H, z + oz, yaw, size, m.color, 1);
