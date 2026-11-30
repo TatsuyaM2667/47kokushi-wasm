@@ -7,7 +7,6 @@ import {
   REAL_TAX, REAL_GROWTH, REAL_ELDER, REAL_CAPITAL, REAL_PORT, REAL_SPECIAL,
   REAL_LAND_EDGES, REAL_SEA_EDGES, REAL_PREF_POP,
 } from "./realdata";
-import { REAL_COASTAL } from "./coast";
 
 // 研究系統（航空は従来の airTech）
 export const TECH_INFANTRY: i32 = 0;
@@ -330,14 +329,9 @@ function buildNeighbors(): void {
   }
 }
 
-/** 攻め込める経路：1=陸続き 2=航路 3=上陸（自領の港から敵の海岸の町へ。船が要る） */
+/** 攻め込める経路：隣り合う町（1=陸続き、2=決まった航路）だけ。離れた町へいきなり上陸はできない */
 export function reach(from: i32, to: i32): i32 {
-  let link = adjacent(from, to);
-  if (link != 0) return link;
-  if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length || from == to) return 0;
-  // 出航元は「港」かつ実際に海岸に面した町に限る（港データには内陸の区も含まれるため）
-  if (game.towns[from].port == 1 && REAL_COASTAL[from] == 1 && REAL_COASTAL[to] == 1) return 3;
-  return 0;
+  return adjacent(from, to);
 }
 
 function attackMod(f: Faction): f64 {
@@ -348,10 +342,9 @@ function defenseMod(f: Faction): f64 {
   return (1.0 + <f64>f.tech[TECH_FORT] * 0.08) * (f.ideology == IDEO_MONARCHY ? 1.05 : 1.0);
 }
 
-/** 渡海・上陸の攻撃力の割引。海軍研究で小さくなる */
+/** 航路での渡海の攻撃力の割引。海軍研究で小さくなる */
 function seaMod(f: Faction, link: i32): f64 {
   if (link == 2) return Math.min(1.0, 0.8 + <f64>f.tech[TECH_NAVY] * 0.06);
-  if (link == 3) return Math.min(1.0, 0.68 + <f64>f.tech[TECH_NAVY] * 0.08);
   return 1.0;
 }
 
@@ -910,7 +903,7 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   let b = town(to);
   if (a.owner != fid || b.owner == fid) { message(false, "出陣できない町だ。"); return false; }
   let link = reach(from, to);
-  if (link == 0) { message(false, "隣り合っておらず、港からの上陸もできない。"); return false; }
+  if (link == 0) { message(false, "隣り合った町にしか攻め込めない。"); return false; }
   if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) {
     message(false, "約束があるので攻められない。");
     return false;
@@ -925,14 +918,9 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
     if (season() == 3 && rndF() < 0.2) eta = 1;
     if (f.ships < ships) { message(false, "船が足りない。"); return false; }
     f.ships -= ships;
-  } else if (link == 3) {
-    // 上陸作戦：船1隻。海軍研究2段階までは到着が1か月遅れる
-    if (f.ships < 1) { message(false, "上陸には船が要る。港で造船しよう。"); return false; }
-    f.ships -= 1;
-    eta = f.tech[TECH_NAVY] >= 2 ? 0 : 1;
   }
   a.troops -= sent;
-  queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : link == 3 ? 2 : 0);
+  queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : 0);
   let est = estimate(from, to, sent);
   let odds = "?";
   let p = est.indexOf("\"odds\":\"");

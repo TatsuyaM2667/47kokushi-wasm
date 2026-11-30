@@ -2,17 +2,25 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-const wasmBytes = await readFile(new URL("../public/engine.wasm", import.meta.url));
+const wasmBytes = await readFile(
+  new URL("../public/engine.wasm", import.meta.url),
+);
 
 async function createEngine() {
   const { instance } = await WebAssembly.instantiate(wasmBytes, {
-    env: { abort: () => { throw new Error("wasm abort"); } },
+    env: {
+      abort: () => {
+        throw new Error("wasm abort");
+      },
+    },
   });
   const ex = instance.exports;
   const decode = (ptr) => {
     const view = new DataView(ex.memory.buffer);
     const bytes = view.getUint32(ptr - 4, true);
-    return new TextDecoder("utf-16le").decode(new Uint8Array(ex.memory.buffer, ptr, bytes));
+    return new TextDecoder("utf-16le").decode(
+      new Uint8Array(ex.memory.buffer, ptr, bytes),
+    );
   };
   const call = (name, ...args) => JSON.parse(decode(ex[name](...args)));
   return { ex, call, decode };
@@ -51,7 +59,9 @@ test("出陣の見込みとコマンドが動作する", async () => {
   const own = s.towns.find((t) => t.o === 33 && t.tr > 3000);
   const enemy = s.towns.find((t) => t.o !== 33 && ex.adj(own.id, t.id) > 0);
   assert.ok(enemy, "隣接する敵町が見つからない");
-  const estimate = JSON.parse(decode(ex.odds(own.id, enemy.id, Math.floor(own.tr * 0.6))));
+  const estimate = JSON.parse(
+    decode(ex.odds(own.id, enemy.id, Math.floor(own.tr * 0.6))),
+  );
   assert.equal(estimate.ok, 1);
   assert.ok(Number(estimate.odds) > 0 && Number(estimate.odds) <= 100);
   const after = call("cmd", 8, own.id, enemy.id, Math.floor(own.tr * 0.6));
@@ -125,26 +135,28 @@ test("10年分を回しても壊れない", async () => {
   }
   for (const f of s.factions) {
     if (f.alive && f.towns > 0)
-      assert.ok(s.towns.some((t) => t.o === f.id && t.cp), `${f.id} の県庁が見つからない`);
+      assert.ok(
+        s.towns.some((t) => t.o === f.id && t.cp),
+        `${f.id} の県庁が見つからない`,
+      );
   }
   assert.ok(s.turn > 0);
   assert.ok(s.news.length > 0);
 });
 
-test("船があれば港から隣接していない海岸の町へ上陸できる", async () => {
+test("隣り合っていない町には攻め込めない（離れた海岸への上陸も不可）", async () => {
   const { call, ex } = await createEngine();
   const s = call("boot", 11, 13, 1, 1);
   const port = s.towns.find((t) => t.o === 13 && t.po === 1);
-  // 東京の港から、隣り合っていない他県の海岸の町を探す
-  const target = s.towns.find((t) => t.o !== 13 && ex.adj(port.id, t.id) === 0 && ex.reachable(port.id, t.id) === 3);
-  assert.ok(port && target, "港と上陸先がある");
-  assert.equal(ex.reachable(port.id, s.towns.find((t) => t.n === "長野市").id), 0, "内陸には上陸できない");
-  const after = call("cmd", 8, port.id, target.id, 1000);
-  assert.equal(after.ok, s.self.ships > 0 ? 1 : 0);
-  if (after.ok) {
-    assert.equal(after.self.ships, s.self.ships - 1);
-    assert.equal(after.orders.at(-1).sea, 2);
-  }
+  const far = s.towns.find((t) => t.o !== 13 && ex.adj(port.id, t.id) === 0);
+  assert.ok(port && far);
+  assert.equal(ex.reachable(port.id, far.id), 0);
+  const after = call("cmd", 8, port.id, far.id, 1000);
+  assert.equal(after.ok, 0);
+  assert.equal(after.orders.length, s.orders.length);
+  // 隣の町には今まで通り攻め込める
+  const near = s.towns.find((t) => t.o !== 13 && ex.adj(port.id, t.id) > 0) ?? s.towns.find((t) => t.o !== 13 && s.towns.some((o) => o.o === 13 && ex.adj(o.id, t.id) > 0));
+  assert.ok(ex.reachable(s.towns.find((o) => o.o === 13 && ex.adj(o.id, near.id) > 0).id, near.id) > 0);
 });
 
 test("研究で段階が上がり、体制を転換できる", async () => {
@@ -175,11 +187,18 @@ test("出陣は行動力を使わず、行動力0でも出せる", async () => {
   let pair = null;
   for (const a of own) {
     const b = s.towns.find((t) => t.o !== 13 && ex.adj(a.id, t.id) === 1);
-    if (b && a.tr > 500) { pair = [a, b]; break; }
+    if (b && a.tr > 500) {
+      pair = [a, b];
+      break;
+    }
   }
   assert.ok(pair);
   // 内政で行動力を使い切る
-  while (s.ap > 0) s = call("cmd", 3, own[0].id, 0, 0).ap < s.ap ? call("state") : call("cmd", 15, 0, 0, 0);
+  while (s.ap > 0)
+    s =
+      call("cmd", 3, own[0].id, 0, 0).ap < s.ap
+        ? call("state")
+        : call("cmd", 15, 0, 0, 0);
   const before = s.ap;
   const after = call("cmd", 8, pair[0].id, pair[1].id, 400);
   assert.equal(after.ok, 1);
@@ -211,7 +230,9 @@ test("首都を何度も落とされた勢力は無条件降伏し、全土が�
   const surrenders = [];
   for (let i = 0; i < 240 && s.result === 0; i++) {
     s = call("nextMonth");
-    for (const n of s.news) if (/無条件降伏/.test(n.text ?? n) && !surrenders.includes(n.text ?? n)) surrenders.push(n.text ?? n);
+    for (const n of s.news)
+      if (/無条件降伏/.test(n.text ?? n) && !surrenders.includes(n.text ?? n))
+        surrenders.push(n.text ?? n);
   }
   assert.ok(surrenders.length > 0, "20年で一度も降伏が起きない");
   assert.ok(s.factions.every((f) => !("vassal" in f)));

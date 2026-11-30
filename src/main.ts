@@ -230,7 +230,7 @@ function treatyNames(a: number, b: number): string {
 }
 
 const reachCache = new Map<number, number>();
-/** 攻め込める経路：0=不可 1=陸 2=航路 3=上陸（港から海岸の町へ） */
+/** 攻め込める経路：0=不可 1=陸 2=航路（隣り合う町だけ） */
 function reachTown(a: TownView, b: TownView): number {
   const key = a.id * 4096 + b.id;
   let value = reachCache.get(key);
@@ -240,7 +240,7 @@ function reachTown(a: TownView, b: TownView): number {
   }
   return value;
 }
-const ROUTE_NAMES = ["", "", "航路", "上陸"];
+const ROUTE_NAMES = ["", "", "航路"];
 
 const IDEOLOGIES = [
   { name: "民主主義", color: "#4f86b8", note: "収入+5%・支持+4" },
@@ -251,7 +251,7 @@ const IDEOLOGIES = [
 const TECHS = [
   { name: "歩兵装備", note: "攻め +8%/段階" },
   { name: "要塞", note: "守り +8%/段階" },
-  { name: "海軍", note: "渡海・上陸の不利を軽減。第2段階で上陸が即時に" },
+  { name: "海軍", note: "航路での渡海の不利を軽減" },
   { name: "産業", note: "収入 +6%/段階" },
 ];
 
@@ -839,24 +839,21 @@ function renderRight(): void {
         </div></div>`;
   } else {
     const sources = snap.towns.filter((s) => s.o === snap.player && reachTown(s, t) > 0)
-      .sort((a, b) => Number(reachTown(a, t) === 3) - Number(reachTown(b, t) === 3) || b.tr - a.tr);
+      .sort((a, b) => b.tr - a.tr);
     const options = sources.map((s) => {
       const route = ROUTE_NAMES[reachTown(s, t)];
       return `<option value="${s.id}"${s.id === attackFrom ? " selected" : ""}>${route ? `【${route}】` : ""}${html(s.n)}（${NUM(s.tr)}兵）</option>`;
     }).join("");
-    const fromTown = townById(attackFrom);
-    const landing = fromTown && reachTown(fromTown, t) === 3;
     const max = townById(attackFrom)?.tr ?? 0;
     commands = `<div class="panel-section"><h3>出陣<small>行動力不要</small></h3>
       ${sources.length
         ? `<label class="field">出撃元<select id="fromTown">${options}</select></label>
           <div class="row"><span>兵</span><input id="troopsRange" class="grow" type="range" min="100" max="${Math.max(100, max)}" step="100" value="${Math.min(attackTroops, Math.max(100, max))}" />
           <b id="troopsValue">${NUM(attackTroops)}</b></div>
-          ${landing ? `<p class="hint">${icon("ship")}上陸作戦：船1隻を使い、海軍研究が2段階未満なら翌月に上陸する。攻めは割り引かれる。</p>` : ""}
           <div id="estimateBox">${renderEstimate()}</div>
           <div class="row"><button class="primary grow" data-action="attack">${icon("sword")}出陣する</button>
           <button data-action="scout" data-target="${t.o}">物見</button></div>`
-        : `<p>この町へ出陣できる自領の町がない。</p>${snap.self.ships === 0 ? "<p class='hint'>海岸の町なら、港で造船すれば上陸作戦で攻め込める。</p>" : ""}`}
+        : `<p>この町へ出陣できる自領の町がない。隣り合った町からしか攻め込めない。</p>`}
     </div>`;
   }
   const list = townsByPref.get(t.p) ?? [];

@@ -86,7 +86,7 @@ export class GameEngine {
     return this.exports.adj(from, to);
   }
 
-  /** 攻め込める経路：0=不可 1=陸 2=航路 3=上陸 */
+  /** 攻め込める経路：0=不可 1=陸 2=航路（隣り合う町だけ） */
   reachable(from: number, to: number): number {
     return this.exports.reachable(from, to);
   }
