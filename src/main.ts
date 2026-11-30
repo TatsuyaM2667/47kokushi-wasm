@@ -530,7 +530,7 @@ function renderDiplomacyPanel(): string {
     seen.add(target.o);
     const f = factionById(target.o);
     const rel = relationAt(snap.player, target.o);
-    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
+    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}${f.vassal ? `・${html(prefLabel(f.vassal))}の保護国` : ""}</small></td>
       <td class="num ${rel >= 0 ? "good" : "warn"}">${rel > 0 ? "+" : ""}${rel}</td><td>${treatyNames(snap.player, target.o)}</td>
       <td class="actions"><button class="small" data-action="diplo" data-target="${target.o}" data-type="0">同盟</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="1">停戦</button>
@@ -768,7 +768,8 @@ function renderRight(): void {
   if (t.cp) badges.push(`<span class="badge red">県庁</span>`);
   if (t.po) badges.push(`<span class="badge blue">港</span>`);
   if (t.fo) badges.push(`<span class="badge">陣 ×${t.fo}</span>`);
-  if (t.sc) badges.push(`<span class="badge red">補給線なし</span>`);
+  if (t.sc) badges.push(`<span class="badge red">補給線なし（攻め-20%）</span>`);
+  if (t.hb) badges.push(`<span class="badge blue">補給拠点</span>`);
   if (t.sp >= 0) badges.push(`<span class="badge">${html(SPECIALS[t.sp])}</span>`);
   if (t.growth > 20) badges.push(`<span class="badge">人口増 ${t.growth}%</span>`);
 
@@ -789,6 +790,12 @@ function renderRight(): void {
         ${t.po ? commandButton("造船", "予算35・装備10", 7, t.id) : ""}
         ${commandButton("集結", "奥の町から兵を集める", 10, t.id)}
       </div></div>
+      <div class="panel-section"><h3>インフラ・兵站<small>行動力1</small></h3>
+        <div class="command-grid">
+          ${t.inf < 3 ? commandButton(`インフラ整備 ${t.inf + 1}`, `予算 ${20 * (t.inf + 1)}・収入と補給の距離が伸びる`, 20, t.id) : `<button class="cmd" disabled>インフラ 最高<small>3段階</small></button>`}
+          ${t.hb ? `<button class="cmd" disabled>補給拠点<small>設置済み</small></button>` : commandButton("補給拠点を置く", `予算45・周り${3 + t.inf * 2}町へ補給`, 21, t.id)}
+        </div>
+        <p class="hint">補給は県庁と補給拠点から自領を伝って届く。届かない町は守りが弱まり、そこからの攻めも鈍る。</p></div>
       <div class="panel-section"><h3>調達・航空<small>行動力1</small></h3>
         <div class="command-grid">
           ${commandButton("武器 +40", "予算 32", 16, 4, 0)}
@@ -836,6 +843,7 @@ function renderRight(): void {
         <dt>民心・士気</dt><dd>${t.mo}</dd>
         <dt>城・商・農・工</dt><dd>${t.ca}・${t.co}・${t.fa}・${t.in}</dd>
         <dt>税・伸び</dt><dd>${NUM(t.tax)}・${t.growth}%</dd>
+        <dt>インフラ</dt><dd>${"◆".repeat(t.inf)}${"◇".repeat(3 - t.inf)}</dd>
       </dl>
     </div>
     ${commands}

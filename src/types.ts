@@ -20,6 +20,10 @@ export interface TownView {
   sp: number;
   fo: number;
   sc: number;
+  /** インフラ 0〜3 */
+  inf: number;
+  /** 補給拠点 */
+  hb: number;
 }
 
 export interface PrefView {

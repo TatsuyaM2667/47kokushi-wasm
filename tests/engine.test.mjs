@@ -183,3 +183,11 @@ test("出陣は行動力を使わず、行動力0でも出せる", async () => {
   assert.equal(after.ok, 1);
   assert.equal(after.ap, before);
 });
+
+test("勢力が滅んでもエンジンが止まらない（首都 -1 の回帰）", async () => {
+  const { call } = await createEngine();
+  let s = call("boot", 5, 13, 1, 3);
+  // seed 5 では89か月目ごろに最初の滅亡が起きる
+  for (let i = 0; i < 110 && s.result === 0; i++) s = call("nextMonth");
+  assert.ok(s.prefs.every((p) => p.cap >= 0 && p.cap < s.towns.length));
+});

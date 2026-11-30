@@ -60,7 +60,7 @@ export interface MapSnapshot {
   seed: number;
   turn: number;
   player: number;
-  towns: { id: number; p: number; n: string; o: number; lat: number; lon: number; tr: number }[];
+  towns: { id: number; p: number; n: string; o: number; lat: number; lon: number; tr: number; hb?: number }[];
   prefs: { id: number; cap: number; owner: number }[];
   factions: { id: number; name: string }[];
   orders: { id: number; owner: number; from: number; to: number; troops: number; sea: number }[];
@@ -902,6 +902,7 @@ export class War3D {
     this.prefCenters = [];
     this.ownerBorders = null;
     this.frontBorders = null;
+    this.supplyLines = null;
     this.townStart = [];
     this.townCount = [];
     this.townPref = [];
@@ -1457,11 +1458,12 @@ export class War3D {
     }
 
     let troopHash = 0;
-    for (const t of towns) troopHash = (troopHash * 31 + Math.round(t.tr / 50) * 7 + t.o) | 0;
+    for (const t of towns) troopHash = (troopHash * 31 + Math.round(t.tr / 50) * 7 + t.o + (t.hb ?? 0) * 13) | 0;
     const troopKey = `${troopHash}|${snap.player}|${selectedTown}`;
     if (troopKey !== this.troopKey) {
       this.troopKey = troopKey;
       this.planStacks();
+      this.planSupply();
     }
     const orderKey = snap.orders.map((o) => `${o.id}:${o.from}-${o.to}:${Math.round(o.troops)}`).join(",");
     if (orderKey !== this.orderKey) {
@@ -1520,6 +1522,33 @@ export class War3D {
       return { el, stack };
     });
     this.camKey = "";
+  }
+
+  /** 兵站ルート：自軍の首都から各補給拠点への流れる金色の線 */
+  private supplyLines: LineSegments2 | null = null;
+
+  private planSupply(): void {
+    const snap = this.snap;
+    if (this.supplyLines) {
+      this.world.remove(this.supplyLines);
+      this.supplyLines.geometry.dispose();
+      this.lineMaterials.splice(this.lineMaterials.indexOf(this.supplyLines.material), 1);
+      this.supplyLines.material.dispose();
+      this.supplyLines = null;
+    }
+    if (!snap) return;
+    const cap = snap.towns[snap.prefs[snap.player - 1]?.cap ?? -1];
+    const hubs = snap.towns.filter((t) => t.hb && t.o === snap.player && t.id !== cap?.id);
+    if (!cap || !hubs.length) return;
+    const pos: number[] = [];
+    for (const h of hubs) pos.push(px(cap.lon), LAND_H + 0.02, pz(cap.lat), px(h.lon), LAND_H + 0.02, pz(h.lat));
+    this.supplyLines = fatLines(pos, 0xf3d68d, 2.4, 0.9);
+    this.supplyLines.computeLineDistances();
+    this.supplyLines.material.dashed = true;
+    this.supplyLines.material.dashSize = this.unitBase * 3;
+    this.supplyLines.material.gapSize = this.unitBase * 2;
+    this.addLine(this.supplyLines);
+    this.resize();
   }
 
   private planMarches(): void {
@@ -2093,6 +2122,7 @@ export class War3D {
     this.animateSorties(t);
     this.animateFleets(t);
     this.animateBurning();
+    if (this.supplyLines) this.supplyLines.material.dashOffset -= dt * this.unitBase * 6;
     if (this.frontBorders) {
       // HOI4風：前線は流れる破線で脈打つ
       const m = this.frontBorders.material;
