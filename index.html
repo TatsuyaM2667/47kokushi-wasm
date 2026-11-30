@@ -2,169 +2,120 @@
 <html lang="ja">
     <head>
         <meta charset="UTF-8" />
-        <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1, viewport-fit=cover"
-        />
-        <meta name="theme-color" content="#1e2724" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#14140f" />
         <link
             rel="icon"
-            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23232824'/%3E%3Ctext x='32' y='43' font-size='34' text-anchor='middle' fill='%23c7a34c'%3E47%3C/text%3E%3C/svg%3E"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='6' fill='%2316140f'/%3E%3Crect x='4' y='4' width='56' height='56' rx='4' fill='none' stroke='%23b8954c' stroke-width='3'/%3E%3Ctext x='32' y='43' font-size='30' font-family='serif' text-anchor='middle' fill='%23e7cf8f'%3E%E5%9B%BD%3C/text%3E%3C/svg%3E"
         />
-        <title>47国志 - Wasm版</title>
+        <title>四十七国志</title>
     </head>
     <body>
-        <div id="loading" class="loading">日本をつくっています…</div>
+        <!-- 資源アイコン（HUDで <use href="#i-…"> として参照） -->
+        <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+            <symbol id="i-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="8" ry="3.2" fill="currentColor"/><path d="M4 7v4c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V7c0 1.8-3.6 3.2-8 3.2S4 8.8 4 7zm0 6v4c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-4c0 1.8-3.6 3.2-8 3.2S4 14.8 4 13z" fill="currentColor" opacity=".75"/></symbol>
+            <symbol id="i-food" viewBox="0 0 24 24"><path d="M12 22V9M12 9c-3-1-4-4-4-6 3 0 4 3 4 6zm0 0c3-1 4-4 4-6-3 0-4 3-4 6zm0 5c-3-1-5-3-5-5 3 0 5 2 5 5zm0 0c3-1 5-3 5-5-3 0-5 2-5 5zm0 5c-3-1-5-3-5-5 3 0 5 2 5 5zm0 0c3-1 5-3 5-5-3 0-5 2-5 5z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+            <symbol id="i-rifle" viewBox="0 0 24 24"><path d="M2 15l13-7 2 1 5-3 .8 1.4-5 3-.4 2.2-3.6 1.9-.9 3.5-2.2.6.4-3.3L5 17.5 3 18z" fill="currentColor"/></symbol>
+            <symbol id="i-ship" viewBox="0 0 24 24"><path d="M3 15h18l-3 5H6zM7 14V9h6v5M13 14V6h3v8M9 9V5h2v4" fill="currentColor" stroke="currentColor" stroke-width=".6"/></symbol>
+            <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2c1 0 1.5 1 1.5 2.5V9l8 4.5V15l-8-2.5V18l2.5 2v1.5L12 20.5l-4 1V20l2.5-2v-5.5l-8 2.5v-1.5l8-4.5V4.5C10.5 3 11 2 12 2z" fill="currentColor"/></symbol>
+            <symbol id="i-morale" viewBox="0 0 24 24"><path d="M5 2v20M5 3h13l-3 4.5 3 4.5H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M5 3h13l-3 4.5 3 4.5H5z" fill="currentColor" opacity=".55"/></symbol>
+            <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.2" fill="currentColor"/><circle cx="16.5" cy="8" r="2.6" fill="currentColor" opacity=".7"/><path d="M2 20c0-4 2.7-7 6-7s6 3 6 7zM13 20c0-2.6 1-5 3.5-5S21 17.4 21 20z" fill="currentColor"/></symbol>
+            <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 20c1-2 5-2 6 0z" fill="currentColor"/></symbol>
+            <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5l6-2 8 3 6-2v15l-6 2-8-3-6 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 3v15M16 6v15" stroke="currentColor" stroke-width="1.6"/></symbol>
+            <symbol id="i-medal" viewBox="0 0 24 24"><path d="M7 2h4l1 6-3 1zM17 2h-4l-1 6 3 1z" fill="currentColor" opacity=".7"/><circle cx="12" cy="15" r="6.5" fill="currentColor"/><path d="M12 11.3l1.1 2.3 2.5.3-1.8 1.7.5 2.5-2.3-1.2-2.3 1.2.5-2.5-1.8-1.7 2.5-.3z" fill="#1a1810"/></symbol>
+            <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></symbol>
+            <symbol id="i-factory" viewBox="0 0 24 24"><path d="M2 21V10l6 3V10l6 3V6h3l1-4h2l1 4v15z" fill="currentColor"/></symbol>
+            <symbol id="i-sword" viewBox="0 0 24 24"><path d="M14.5 2H22v7.5L10 21l-3-3zM4 15l5 5-2 2-5-5zM3 21l2-2" fill="currentColor"/></symbol>
+        </svg>
 
-        <div id="start" class="start hidden">
-            <div class="start-scroll">
-                <section class="intro-pin" aria-label="シネマティックイントロ">
-                    <canvas id="introCanvas" class="intro-canvas"></canvas>
-                    <canvas id="introFx" class="intro-fx"></canvas>
-                    <div class="intro-vignette"></div>
-                    <div class="intro-captions">
-                        <article class="intro-copy" data-scene="0">
-                            <span class="intro-kicker">01 / 群雄</span>
-                            <h2>列島が、<em>目を覚ます。</em></h2>
-                            <p>47の旗が霧の中で揺れる。国境線はまだ、鉛筆の一本。</p>
-                        </article>
-                        <article class="intro-copy" data-scene="1">
-                            <span class="intro-kicker">02 / 戦略</span>
-                            <h2>1,741の町が、<em>盤面になる。</em></h2>
-                            <p>鉄道は動脈、海路は血管。補給と民心が、勝敗を決める。</p>
-                        </article>
-                        <article class="intro-copy" data-scene="2">
-                            <span class="intro-kicker">03 / 天下</span>
-                            <h2>日本を、<em>ひとつに。</em></h2>
-                            <p>遷都、寝返り、航空技術。選んだ一手が、十年後の地図を描く。</p>
-                        </article>
-                    </div>
-                    <div class="intro-progress" aria-hidden="true">
-                        <span class="intro-progress-fill"></span>
-                        <i data-step="0"></i><i data-step="1"></i><i data-step="2"></i>
-                    </div>
-                    <button id="introSkip" class="intro-skip">セットアップへ ↵</button>
+        <!-- タイトル：静的HTMLなので、データを待たずに即座に描画される -->
+        <div id="title" class="title-screen">
+            <div class="title-backdrop" aria-hidden="true"></div>
+            <div class="title-flags" id="titleFlags" aria-hidden="true"></div>
+            <section class="title-menu frame">
+                <div class="title-logo">
+                    <span class="logo-mark">國</span>
+                    <h1>四十七国志</h1>
+                    <p>列島と大陸の総力戦</p>
+                </div>
+                <nav class="title-nav">
+                    <button class="menu-item" data-action="newGame" id="newGameBtn">新しいゲーム</button>
+                    <button class="menu-item" data-action="continueMenu" id="continueMenuBtn">つづきから</button>
+                    <button class="menu-item" data-action="credits">旗と地図の出典</button>
+                </nav>
+                <p class="load-status" id="loadStatus" role="status">地図と旗を読み込んでいます…</p>
+                <div class="load-bar"><i id="loadBar"></i></div>
+            </section>
+        </div>
+
+        <!-- シナリオと国の選択 -->
+        <div id="setup" class="setup-screen hidden">
+            <header class="setup-head">
+                <button class="ghost" data-action="backToTitle">‹ 戻る</button>
+                <h2>シナリオ選択</h2>
+                <span></span>
+            </header>
+            <div id="scenarioCards" class="scenario-cards"></div>
+            <div class="setup-body">
+                <section class="frame setup-nations">
+                    <h3 class="ribbon" id="nationHeading">国を選ぶ</h3>
+                    <div id="nationGrid" class="nation-grid"></div>
                 </section>
-                <div class="intro-track" aria-hidden="true"></div>
-                <div class="start-shell">
-                <section class="start-brief">
-                    <div class="brand-row">
-                        <span class="brand-seal">47</span>
-                        <span class="brand-code">KOKUSHI // WASM</span>
-                    </div>
-                    <p class="eyebrow">CAMPAIGN BRIEFING — 2027</p>
-                    <h1 id="briefTitle">日本を、<em>ひとつに。</em></h1>
-                    <p id="briefLead" class="lead">
-                        都道府県をひとつ選び、1,741の市町村を取り合って天下をまとめろ。
-                    </p>
-                    <dl class="brief-stats">
-                        <div><dt>領土</dt><dd id="briefTerritory">47</dd></div>
-                        <div><dt id="briefUnitLabel">市町村</dt><dd id="briefUnits">1,741</dd></div>
-                        <div><dt>演算</dt><dd id="briefEngine">WASM</dd></div>
-                    </dl>
-                    <p class="footnote">
-                        非公式作品。地図・人口は実データ（国土数値情報・国勢調査）を使用。
-                    </p>
-                </section>
-                <section class="start-console">
-                    <header class="console-head">
-                        <span>CAMPAIGN SETUP</span><span>STEP 01—04</span>
-                    </header>
-                    <div class="console-section">
-                        <h2><span class="section-index">01</span>戦域を選ぶ</h2>
-                        <div id="modeOptions" class="choice-row mode-options"></div>
-                    </div>
-                    <div class="console-section">
-                        <h2 id="prefSectionTitle"><span class="section-index">02</span>県を選ぶ<small>★が多いほど難しい</small></h2>
-                        <div id="prefGrid" class="pref-grid"></div>
-                        <div id="europeGrid" class="pref-grid hidden"></div>
-                    </div>
-                    <div class="console-grid">
-                        <div class="console-section">
-                            <h2><span class="section-index">03</span>期間</h2>
-                            <div id="lengthOptions" class="choice-row"></div>
-                        </div>
-                        <div class="console-section">
-                            <h2><span class="section-index">04</span>難易度</h2>
-                            <div id="difficultyOptions" class="choice-row"></div>
-                        </div>
-                    </div>
-                    <div class="start-actions">
-                        <button id="startBtn" class="primary" data-action="start">天下統一を始める</button>
-                        <button data-action="continue" id="continueBtn">つづきから</button>
-                    </div>
-                </section>
-            </div>
+                <section class="frame setup-detail" id="nationDetail"></section>
             </div>
         </div>
 
+        <!-- ゲーム画面 -->
         <div id="app" class="app hidden">
-            <header id="hud" class="hud"></header>
-            <div id="ticker" class="ticker"></div>
+            <header id="hud" class="topbar"></header>
             <main class="layout">
-                <aside class="side left">
+                <aside class="side left frame">
                     <div class="side-tabs" id="leftTabs"></div>
                     <div id="leftPanel" class="side-body"></div>
                 </aside>
                 <section class="map-area">
                     <div class="map-toolbar">
-                        <div class="map-heading">
-                            <span id="mapTheater">THEATER / JAPAN</span>
-                            <strong id="mapTitle">全国</strong>
-                        </div>
-                        <div class="map-modes" role="group" aria-label="地図レイヤー">
-                            <span class="mode-label">LAYER</span>
+                        <div class="map-heading"><strong id="mapTitle">全国</strong></div>
+                        <div class="map-modes" role="group" aria-label="地図の表示">
                             <button class="small selected" data-action="tile" data-mode="std">政治</button>
                             <button class="small" data-action="tile" data-mode="terrain">地形</button>
                             <button class="small" data-action="tile" data-mode="photo">夜間</button>
-                            <button class="small selected" data-action="units3d">3D部隊</button>
+                            <button class="small selected" data-action="units3d">部隊</button>
                         </div>
                         <div class="map-tools">
-                            <button class="small" data-action="mapReset">全国</button>
+                            <button class="small" data-action="mapReset">全体</button>
                             <button class="small" data-action="mapFocus">本拠</button>
                         </div>
                     </div>
-                    <div id="map" role="application" aria-label="日本の3D戦域地図"></div>
-                    <div id="europeMap" class="hidden" role="application" aria-label="欧州の国境地図"></div>
+                    <div id="map" role="application" aria-label="3D戦域地図"></div>
                     <div id="mapLegend" class="map-legend"></div>
-                    <div id="mapReadout" class="map-readout"></div>
                     <div id="mapFooter" class="map-footer"></div>
                 </section>
-                <aside class="side right">
+                <aside class="side right frame">
                     <div id="rightPanel" class="side-body"></div>
                 </aside>
             </main>
             <footer class="bottom-bar">
-                <div id="bottomInfo"></div>
+                <div id="bottomInfo" class="log-line"></div>
                 <div class="mobile-panel-tabs" role="group" aria-label="パネル切り替え">
                     <button class="small selected" data-action="mobilePanel" data-panel="map" aria-pressed="true">地図</button>
-                    <button class="small" data-action="mobilePanel" data-panel="left" aria-pressed="false">操作</button>
+                    <button class="small" data-action="mobilePanel" data-panel="left" aria-pressed="false">政務</button>
                     <button class="small" data-action="mobilePanel" data-panel="right" aria-pressed="false">情報</button>
                 </div>
-                <button class="primary month-button" data-action="next">
-                    月を進める ▶
-                </button>
             </footer>
         </div>
 
         <div id="modal" class="modal hidden">
-            <div class="modal-card">
+            <div class="modal-card frame">
                 <h2 id="modalTitle"></h2>
                 <div id="modalBody"></div>
                 <div class="modal-actions">
-                    <button class="primary" data-action="closeModal">
-                        次へ
-                    </button>
+                    <button class="primary" data-action="closeModal">閉じる</button>
                 </div>
             </div>
         </div>
 
-        <input
-            id="fileInput"
-            type="file"
-            accept="application/json,.json"
-            class="hidden"
-        />
+        <input id="fileInput" type="file" accept="application/json,.json" class="hidden" />
 
         <script type="module" src="/src/main.ts"></script>
     </body>

@@ -11,16 +11,19 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import type { Snapshot } from "./types";
 import { colorOf, setPlayer, type TileMode } from "./map";
-import { PREF_NAMES } from "../engine/data";
 
 // ---------- 座標 ----------
-const LON0 = 137.5;
-const LAT0 = 36.5;
-const S = 4;
-const KX = Math.cos((LAT0 * Math.PI) / 180);
+// shortcut: 投影はモジュール共通（War3D は常に1つだけ）。複数の地図を同時に出すならインスタンスへ移す
+let LON0 = 137.5;
+let LAT0 = 36.5;
+let S = 4;
+let KX = Math.cos((LAT0 * Math.PI) / 180);
 const LAND_H = 0.05;
+// 旗アトラス：勢力IDごとに 128x80 のセル
+const ATLAS_GRID = 16;
+const CELL_W = 128;
+const CELL_H = 80;
 const px = (lon: number): number => (lon - LON0) * S * KX;
 const pz = (lat: number): number => -(lat - LAT0) * S;
 const toLon = (x: number): number => x / (S * KX) + LON0;
@@ -48,6 +51,30 @@ interface RouteData {
 interface MapCallbacks {
   onTown(id: number): void;
   onPref(pref: number): void;
+}
+
+/** 地図が必要とするスナップショットの最小形（日本の Snapshot と欧州アダプタの両方が満たす） */
+export interface MapSnapshot {
+  seed: number;
+  turn: number;
+  player: number;
+  towns: { id: number; p: number; n: string; o: number; lat: number; lon: number; tr: number }[];
+  prefs: { id: number; cap: number; owner: number }[];
+  factions: { id: number; name: string }[];
+  orders: { id: number; owner: number; from: number; to: number; troops: number; sea: number }[];
+  self: { air: number };
+}
+
+/** 戦域（日本・欧州1939・欧州現代） */
+export interface Theater {
+  id: string;
+  topology: string | Topology<{ raw: GeometryCollection }>;
+  routes?: string;
+  center: [number, number];
+  scale: number;
+  home: [number, number, number];
+  maxDistance: number;
+  unitBase: number;
 }
 
 function polysOf(geometry: Geo | null): Poly[] {
@@ -445,7 +472,10 @@ export class War3D {
   private routeLines: LineSegments2[] = [];
   private prefLabels: THREE.Sprite[] = [];
   private prefCenters: THREE.Vector3[] = [];
-  private labelText: string[] = PREF_NAMES.slice();
+  private labelText: string[] = [];
+  private readonly world = new THREE.Group();
+  private theater: Theater | null = null;
+  private unitBase = 0.045;
   private clouds: THREE.Sprite[] = [];
   private ocean!: THREE.Mesh;
 
@@ -482,7 +512,7 @@ export class War3D {
   private townAnim = new Map<number, { from: THREE.Color; to: THREE.Color; start: number }>();
 
   // 状態
-  private snap: Snapshot | null = null;
+  private snap: MapSnapshot | null = null;
   private owners = new Int32Array(0);
   private selectedTown = -1;
   private hoverTown = -1;
@@ -497,7 +527,12 @@ export class War3D {
   private camKey = "";
   private lastHover = 0;
   private flagLabel = "";
-  private flagColor = "";
+  private readonly atlasCanvas = document.createElement("canvas");
+  private readonly atlasTexture = new THREE.CanvasTexture(this.atlasCanvas);
+  private readonly flagCells = new THREE.InstancedBufferAttribute(new Float32Array(120), 2);
+  private flagUrls: (string | null)[] = [];
+  private readonly flagDrawn = new Set<number>();
+  private atlasVersion = 0;
 
   constructor(elementId: string, callbacks: MapCallbacks) {
     const el = document.getElementById(elementId);
@@ -555,6 +590,10 @@ export class War3D {
     });
     this.buildings = new Units(buildingGeometry(), buildingMaterial, 520);
     this.poles = new Units(buildingGeometry(), new THREE.MeshStandardMaterial({ color: 0x2c2a26 }), 60);
+    this.atlasCanvas.width = CELL_W * ATLAS_GRID;
+    this.atlasCanvas.height = CELL_H * ATLAS_GRID;
+    this.atlasTexture.colorSpace = THREE.SRGBColorSpace;
+    this.atlasTexture.anisotropy = 4;
     this.flags = this.makeFlags();
     this.bigFlagCanvas.width = 256;
     this.bigFlagCanvas.height = 160;
@@ -579,6 +618,8 @@ export class War3D {
       this.scene.add(ring);
     }
     this.makeOcean();
+    this.buildClouds();
+    this.scene.add(this.world);
     this.bindPointer();
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
@@ -622,11 +663,13 @@ export class War3D {
 
   private makeFlags(): THREE.InstancedMesh {
     const geometry = new THREE.PlaneGeometry(1.4, 0.9, 10, 4).translate(0.7, 0, 0);
-    const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
+    geometry.setAttribute("aCell", this.flagCells);
+    const material = new THREE.MeshStandardMaterial({ map: this.atlasTexture, side: THREE.DoubleSide, roughness: 0.9 });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.time;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;")
+        .replace("#include <common>", `#include <common>\nuniform float uTime;\nattribute vec2 aCell;`)
+        .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = uv / ${ATLAS_GRID}.0 + aCell;`)
         .replace(
           "#include <begin_vertex>",
           `vec3 transformed = vec3(position);
@@ -636,7 +679,6 @@ export class War3D {
         );
     };
     const flags = new THREE.InstancedMesh(geometry, material, 60);
-    flags.setColorAt(0, new THREE.Color());
     flags.count = 0;
     flags.frustumCulled = false;
     flags.castShadow = true;
@@ -665,12 +707,21 @@ export class War3D {
     return flag;
   }
 
-  async load(): Promise<void> {
-    const [towns, prefs, routes] = await Promise.all([
-      fetchJson<Topology<{ raw: GeometryCollection }>>("data/municipalities.json"),
-      fetchJson<Topology<{ raw: GeometryCollection }>>("data/prefectures.json"),
-      fetchJson<{ routes: RouteData[] }>("data/routes.json"),
+  /** 戦域を切り替える（地形・境界・ラベルを作り直し、部隊と演出は空にする） */
+  async setTheater(theater: Theater): Promise<void> {
+    const [towns, routes] = await Promise.all([
+      typeof theater.topology === "string" ? fetchJson<Topology<{ raw: GeometryCollection }>>(theater.topology) : theater.topology,
+      theater.routes ? fetchJson<{ routes: RouteData[] }>(theater.routes) : Promise.resolve({ routes: [] as RouteData[] }),
     ]);
+    this.clearWorld();
+    this.theater = theater;
+    [LON0, LAT0] = theater.center;
+    S = theater.scale;
+    KX = Math.cos((LAT0 * Math.PI) / 180);
+    this.unitBase = theater.unitBase;
+    this.controls.maxDistance = theater.maxDistance;
+    this.controls.minDistance = theater.unitBase * 16;
+
     this.townTopo = towns;
     const features = (feature(towns, towns.objects.raw) as unknown as { features: Feat<TownProps>[] }).features;
     this.buildLand(features);
@@ -683,12 +734,13 @@ export class War3D {
       new THREE.LineBasicMaterial({ color: 0x0c0f0d, transparent: true, opacity: 0.35, depthWrite: false }),
     );
     this.townLines.renderOrder = 2;
-    this.scene.add(this.townLines);
+    this.world.add(this.townLines);
 
     const coast = mesh(towns, towns.objects.raw, (a, b) => a === b) as unknown as Geo;
     this.buildCliffs(linesOf(coast));
     this.addLine(fatLines(segmentsOf(linesOf(coast), LAND_H + 0.003), 0x9ed8ec, 1.6, 0.55));
-    const prefBorder = mesh(prefs, prefs.objects.raw, (a, b) => a !== b) as unknown as Geo;
+    const prefOf = (g: unknown): number => (g as { properties: TownProps }).properties.pref;
+    const prefBorder = mesh(towns, towns.objects.raw, (a, b) => a !== b && prefOf(a) !== prefOf(b)) as unknown as Geo;
     this.addLine(fatLines(segmentsOf(linesOf(prefBorder), LAND_H + 0.004), 0xefe2c0, 1.3, 0.5));
 
     const kinds: Record<RouteData["kind"], [number, number]> = {
@@ -696,31 +748,79 @@ export class War3D {
     };
     for (const kind of Object.keys(kinds) as RouteData["kind"][]) {
       const lines = routes.routes.filter((r) => r.kind === kind).map((r) => r.points as number[][]);
+      if (!lines.length) continue;
       const line = fatLines(segmentsOf(lines, LAND_H + 0.006), kinds[kind][0], kinds[kind][1], 0.85);
       this.routeLines.push(line);
       this.addLine(line);
     }
 
-    const prefFeatures = (feature(prefs, prefs.objects.raw) as unknown as { features: Feat<{ pref: number }>[] }).features;
-    for (const f of prefFeatures) {
-      let best: Ring = [];
-      for (const poly of polysOf(f.geometry)) if (poly[0].length > best.length) best = poly[0];
-      let sx = 0;
-      let sz = 0;
-      for (const p of best) {
-        sx += px(p[0]);
-        sz += pz(p[1]);
-      }
-      this.prefCenters[f.properties.pref] = new THREE.Vector3(sx / best.length, 0.6, sz / best.length);
+    // ラベル位置：県（国）に属する町の外接矩形中心を面積で重み付け
+    const acc = new Map<number, [number, number, number]>();
+    for (const f of features) {
+      const b = this.townBox[f.properties.id];
+      if (!b) continue;
+      const w = Math.max((b[2] - b[0]) * (b[3] - b[1]), 1e-6);
+      const a = acc.get(f.properties.pref) ?? [0, 0, 0];
+      a[0] += ((b[0] + b[2]) / 2) * w;
+      a[1] += ((b[1] + b[3]) / 2) * w;
+      a[2] += w;
+      acc.set(f.properties.pref, a);
     }
+    for (const [pref, [sx, sy, w]] of acc) this.prefCenters[pref] = new THREE.Vector3(px(sx / w), 0.6, pz(sy / w));
     this.buildLabels();
-    this.buildClouds();
+    this.placeClouds();
+    this.resize();
     this.resetView(true);
+  }
+
+  private clearWorld(): void {
+    this.world.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const mat of [m.material].flat()) {
+        if (!mat) continue;
+        (mat as THREE.MeshBasicMaterial).map?.dispose();
+        mat.dispose();
+      }
+    });
+    this.world.clear();
+    this.lineMaterials.length = 0;
+    this.routeLines = [];
+    this.prefLabels = [];
+    this.prefCenters = [];
+    this.ownerBorders = null;
+    this.frontBorders = null;
+    this.townStart = [];
+    this.townCount = [];
+    this.townPref = [];
+    this.townRings = [];
+    this.townBox = [];
+    this.grid = new Map();
+    this.owners = new Int32Array(0);
+    this.snap = null;
+    this.selectedTown = -1;
+    this.hoverTown = -1;
+    this.troopKey = "";
+    this.orderKey = "";
+    this.stacks = [];
+    this.marches = [];
+    this.counters = [];
+    this.countersEl.replaceChildren();
+    for (const child of [...this.arrows.children]) {
+      const m = child as THREE.Mesh;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      this.arrows.remove(m);
+    }
+    this.queue = [];
+    this.shells = [];
+    this.townAnim.clear();
+    this.layoutScale = 0;
   }
 
   private addLine(line: LineSegments2): void {
     this.lineMaterials.push(line.material);
-    this.scene.add(line);
+    this.world.add(line);
   }
 
   private buildLand(features: Feat<TownProps>[]): void {
@@ -817,7 +917,7 @@ export class War3D {
     };
     this.land = new THREE.Mesh(geometry, material);
     this.land.receiveShadow = true;
-    this.scene.add(this.land);
+    this.world.add(this.land);
   }
 
   private buildCliffs(lines: Ring[]): void {
@@ -837,7 +937,7 @@ export class War3D {
       geometry,
       new THREE.MeshStandardMaterial({ color: 0x3b3527, roughness: 1, side: THREE.DoubleSide }),
     );
-    this.scene.add(cliffs);
+    this.world.add(cliffs);
   }
 
   private labelTexture(text: string): THREE.CanvasTexture {
@@ -862,12 +962,13 @@ export class War3D {
 
   private buildLabels(): void {
     for (const sprite of this.prefLabels) {
+      if (!sprite) continue;
       sprite.material.map?.dispose();
       sprite.material.dispose();
-      this.scene.remove(sprite);
+      this.world.remove(sprite);
     }
     this.prefLabels = [];
-    for (let pref = 1; pref <= PREF_NAMES.length; pref++) {
+    for (let pref = 1; pref < this.prefCenters.length; pref++) {
       const center = this.prefCenters[pref];
       if (!center) continue;
       const sprite = new THREE.Sprite(
@@ -876,7 +977,7 @@ export class War3D {
       sprite.position.copy(center);
       sprite.renderOrder = 10;
       this.prefLabels[pref] = sprite;
-      this.scene.add(sprite);
+      this.world.add(sprite);
     }
   }
 
@@ -899,12 +1000,25 @@ export class War3D {
     const texture = new THREE.CanvasTexture(canvas);
     for (let i = 0; i < 46; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0 }));
-      const size = 10 + hash(i * 7) * 16;
-      sprite.scale.set(size, size * 0.6, 1);
-      sprite.position.set(-40 + hash(i * 3) * 90, 7 + hash(i * 5) * 7, -45 + hash(i * 11) * 100);
       sprite.renderOrder = 9;
+      sprite.visible = false;
       this.clouds.push(sprite);
       this.scene.add(sprite);
+    }
+  }
+
+  /** 雲を戦域の広さに合わせて散らす */
+  private placeClouds(): void {
+    const size = this.bounds.getSize(new THREE.Vector3());
+    const span = Math.max(size.x, size.z);
+    for (const [i, sprite] of this.clouds.entries()) {
+      const w = span * (0.12 + hash(i * 7) * 0.18);
+      sprite.scale.set(w, w * 0.6, 1);
+      sprite.position.set(
+        this.bounds.min.x + hash(i * 3) * size.x,
+        span * (0.08 + hash(i * 5) * 0.08),
+        this.bounds.min.z + hash(i * 11) * size.z,
+      );
     }
   }
 
@@ -978,7 +1092,7 @@ export class War3D {
     const owner = this.snap.factions.find((f) => f.id === town.o);
     const rect = this.el.getBoundingClientRect();
     this.tip.innerHTML = `<b>${esc(town.n)}</b><span>${esc(this.labelText[town.p - 1] ?? "")}</span>
-      <em style="--c:${colorOf(town.o)}">${esc(owner?.name ?? "中立")}</em><small>${Math.round(town.tr).toLocaleString("ja-JP")}兵</small>`;
+      <em style="--c:${colorOf(town.o)}">${this.flagUrls[town.o] ? `<img src="${esc(this.flagUrls[town.o] ?? "")}" alt="">` : ""}${esc(owner?.name ?? "中立")}</em><small>${Math.round(town.tr).toLocaleString("ja-JP")}兵</small>`;
     this.tip.style.transform = `translate(${x - rect.left + 14}px, ${y - rect.top + 14}px)`;
     this.tip.classList.remove("hidden");
   }
@@ -1053,7 +1167,7 @@ export class War3D {
     ) as unknown as Geo;
     for (const old of [this.ownerBorders, this.frontBorders]) {
       if (!old) continue;
-      this.scene.remove(old);
+      this.world.remove(old);
       old.geometry.dispose();
       this.lineMaterials.splice(this.lineMaterials.indexOf(old.material), 1);
       old.material.dispose();
@@ -1088,13 +1202,20 @@ export class War3D {
     if (this.prefCenters.length) this.buildLabels();
   }
 
-  setFlagLabel(label: string, color: string): void {
-    if (label === this.flagLabel && color === this.flagColor) return;
-    this.flagLabel = label;
-    this.flagColor = color;
+  /** 選択中の町に立てる大旗。独自の旗（文字）が設定されていればそれを、無ければ所有勢力の実際の旗を描く */
+  setFlagLabel(label: string, color: string, owner = 0): void {
+    const key = `${label}|${color}|${owner}|${this.atlasVersion}`;
+    if (key === this.flagLabel) return;
+    this.flagLabel = key;
     const ctx = this.bigFlagCanvas.getContext("2d");
     if (!ctx) return;
     const { width: w, height: h } = this.bigFlagCanvas;
+    if (!label && this.flagDrawn.has(owner)) {
+      const [sx, sy] = this.cellOrigin(owner);
+      ctx.drawImage(this.atlasCanvas, sx, sy, CELL_W, CELL_H, 0, 0, w, h);
+      this.bigFlagTexture.needsUpdate = true;
+      return;
+    }
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "rgba(0,0,0,0.25)";
@@ -1108,6 +1229,47 @@ export class War3D {
     ctx.textBaseline = "middle";
     ctx.fillText(label || "◆", w / 2, h / 2, w - 30);
     this.bigFlagTexture.needsUpdate = true;
+  }
+
+  private cellOrigin(id: number): [number, number] {
+    const cell = id % (ATLAS_GRID * ATLAS_GRID);
+    return [(cell % ATLAS_GRID) * CELL_W, Math.floor(cell / ATLAS_GRID) * CELL_H];
+  }
+
+  /** 勢力IDごとの旗画像（同一オリジンのSVG/PNG）をアトラスに描く。旗の無い勢力は勢力色で塗る */
+  async setFlags(urls: (string | null)[]): Promise<void> {
+    this.flagUrls = urls.slice();
+    this.flagDrawn.clear();
+    const ctx = this.atlasCanvas.getContext("2d");
+    if (!ctx) return;
+    const version = ++this.atlasVersion;
+    for (let id = 0; id < urls.length; id++) {
+      const [x, y] = this.cellOrigin(id);
+      ctx.fillStyle = colorOf(id);
+      ctx.fillRect(x, y, CELL_W, CELL_H);
+    }
+    this.atlasTexture.needsUpdate = true;
+    await Promise.all(urls.map(async (url, id) => {
+      if (!url) return;
+      const img = new Image();
+      img.src = new URL(url, document.baseURI).href;
+      try {
+        await img.decode();
+      } catch {
+        return; // 読めない旗は勢力色のまま
+      }
+      if (version !== this.atlasVersion) return;
+      const [x, y] = this.cellOrigin(id);
+      ctx.drawImage(img, x, y, CELL_W, CELL_H);
+      this.flagDrawn.add(id);
+      this.atlasTexture.needsUpdate = true;
+    }));
+    this.flagLabel = "";
+    this.atlasVersion = version;
+  }
+
+  flagUrl(id: number): string | null {
+    return this.flagUrls[id] ?? null;
   }
 
   resize(): void {
@@ -1137,7 +1299,7 @@ export class War3D {
     return this.queue.length ? (last - now) * 1000 + 2200 : 0;
   }
 
-  update(snap: Snapshot, selectedTown: number): void {
+  update(snap: MapSnapshot, selectedTown: number): void {
     const prev = this.snap;
     this.snap = snap;
     setPlayer(snap.player);
@@ -1161,7 +1323,8 @@ export class War3D {
     if (firstLoad || changed.length || newGame) this.rebuildBorders();
 
     const advanced = !!prev && !newGame && snap.turn > prev.turn;
-    if (advanced && prev) this.stageBattles(prev, snap, changed);
+    // 月送りの合戦も、欧州の即時攻撃のような月中の占領も演出する
+    if (prev && !newGame && (advanced || changed.length)) this.stageBattles(prev, snap, changed);
     else {
       const c = new THREE.Color();
       for (const id of changed) this.paintTown(id, this.baseColor(id, this.owners[id], c));
@@ -1192,8 +1355,9 @@ export class War3D {
   focusTown(id: number): void {
     const town = this.snap?.towns[id];
     if (!town) return;
-    const dist = Math.min(this.camera.position.distanceTo(this.controls.target), 7);
-    this.flyTo(new THREE.Vector3(px(town.lon), 0, pz(town.lat)), Math.max(dist, 2.2));
+    const k = this.unitBase / 0.045;
+    const dist = Math.min(this.camera.position.distanceTo(this.controls.target), 7 * k);
+    this.flyTo(new THREE.Vector3(px(town.lon), 0, pz(town.lat)), Math.max(dist, 2.2 * k));
   }
 
   focusPref(pref: number): void {
@@ -1202,13 +1366,13 @@ export class War3D {
   }
 
   resetView(instant = false): void {
-    // 本州〜九州が収まる構図（沖縄は回り込んで見る）
-    const target = new THREE.Vector3(px(136.2), 0, pz(36.4));
+    const [lon, lat, dist] = this.theater?.home ?? [136.2, 36.4, 66];
+    const target = new THREE.Vector3(px(lon), 0, pz(lat));
     if (instant) {
       this.controls.target.copy(target);
-      this.camera.position.set(target.x, 62, target.z + 34);
+      this.camera.position.set(target.x, dist * 0.86, target.z + dist * 0.5);
       this.controls.update();
-    } else this.flyTo(target, 66);
+    } else this.flyTo(target, dist);
   }
 
   private flyTo(target: THREE.Vector3, dist: number): void {
@@ -1231,7 +1395,8 @@ export class War3D {
       el.className = `unit-counter${stack.owner === snap.player ? " mine" : ""}`;
       el.style.setProperty("--c", colorOf(stack.owner));
       const k = stack.troops >= 10000 ? `${(stack.troops / 1000).toFixed(0)}k` : stack.troops >= 1000 ? `${(stack.troops / 1000).toFixed(1)}k` : String(Math.round(stack.troops));
-      el.innerHTML = `<i></i><b>${k}</b>`;
+      const flag = this.flagUrls[stack.owner];
+      el.innerHTML = `${flag ? `<img src="${esc(flag)}" alt="">` : "<i></i>"}<b>${k}</b>`;
       this.countersEl.append(el);
       return { el, stack };
     });
@@ -1355,7 +1520,7 @@ export class War3D {
     const snap = this.snap;
     if (!snap) return;
     const s = this.unitScale;
-    const size = 0.045 * s;
+    const size = this.unitBase * s;
     this.soldiers.begin();
     this.tanks.begin();
     this.buildings.begin();
@@ -1383,7 +1548,6 @@ export class War3D {
     this.garrisonCount = this.soldiers.count;
     this.tankCount = this.tanks.count;
     // 県庁の街並みと旗
-    const c = new THREE.Color();
     let flags = 0;
     for (const pref of snap.prefs) {
       const town = snap.towns[pref.cap];
@@ -1416,12 +1580,13 @@ export class War3D {
         flags,
         new THREE.Matrix4().compose(new THREE.Vector3(x - size * 2, LAND_H + size * 2.25, z), new THREE.Quaternion(), new THREE.Vector3(size * 0.7, size * 0.7, size * 0.7)),
       );
-      this.flags.setColorAt(flags, c.set(colorOf(pref.owner)));
+      const cell = pref.owner % (ATLAS_GRID * ATLAS_GRID);
+      this.flagCells.setXY(flags, (cell % ATLAS_GRID) / ATLAS_GRID, 1 - (Math.floor(cell / ATLAS_GRID) + 1) / ATLAS_GRID);
       flags++;
     }
     this.flags.count = flags;
     this.flags.instanceMatrix.needsUpdate = true;
-    if (this.flags.instanceColor) this.flags.instanceColor.needsUpdate = true;
+    this.flagCells.needsUpdate = true;
     this.buildings.end();
     this.poles.end();
     const sel = snap.towns[this.selectedTown];
@@ -1433,7 +1598,7 @@ export class War3D {
   }
 
   // ---------- 戦闘演出 ----------
-  private stageBattles(prev: Snapshot, snap: Snapshot, changed: number[]): void {
+  private stageBattles(prev: MapSnapshot, snap: MapSnapshot, changed: number[]): void {
     const live = new Set(snap.orders.map((o) => o.id));
     const resolved = prev.orders.filter((o) => !live.has(o.id));
     const changedSet = new Set(changed);
@@ -1463,32 +1628,63 @@ export class War3D {
           at: now + delay + 1.6,
           run: () => {
             this.townAnim.set(o.to, { from, to: this.baseColor(o.to, this.owners[o.to], new THREE.Color()), start: this.time.value });
-            this.shockwave(x1, z1, 0.03 * this.unitScale * 6);
+            this.shockwave(x1, z1, this.unitBase * 0.67 * this.unitScale * 6);
           },
         });
       }
     }
-    for (const id of changed) {
-      if (handled.has(id)) continue;
+    // 出陣命令なしで落ちた町：新しい所有者の最寄りの町から砲撃してから染める
+    const rest = changed.filter((id) => !handled.has(id));
+    const changedAll = new Set(changed);
+    for (const [i, id] of rest.entries()) {
       const t = snap.towns[id];
       if (!t) continue;
+      const x1 = px(t.lon), z1 = pz(t.lat);
       const from = new THREE.Color().copy(this.baseColor(id, prev.towns[id]?.o ?? 0, c));
-      const at = now + Math.min(slot++, 16) * 0.2;
+      const delay = Math.min(slot++, 16) * 0.25;
+      let src: { lon: number; lat: number } | null = null;
+      if (i < 8) {
+        let bd = Infinity;
+        for (const o of snap.towns) {
+          if (o.o !== t.o || changedAll.has(o.id)) continue;
+          const d = (o.lon - t.lon) ** 2 + (o.lat - t.lat) ** 2;
+          if (d < bd) {
+            bd = d;
+            src = o;
+          }
+        }
+      }
+      if (!focus && (t.o === player || prev.towns[id]?.o === player)) focus = new THREE.Vector3(x1, 0, z1);
+      if (src) {
+        const x0 = px(src.lon), z0 = pz(src.lat);
+        for (let k = 0; k < 4; k++) this.queue.push({ at: now + delay + k * 0.2, run: () => this.fireShell(x0, z0, x1, z1, k === 3) });
+      }
       this.queue.push({
-        at,
+        at: now + delay + (src ? 1.7 : 0),
         run: () => {
-          this.explode(px(t.lon), pz(t.lat), 0.8);
+          if (!src) this.explode(x1, z1, 0.8);
           this.townAnim.set(id, { from, to: this.baseColor(id, this.owners[id], new THREE.Color()), start: this.time.value });
         },
       });
     }
-    if (focus && this.camera.position.distanceTo(this.controls.target) > 14) this.flyTo(focus, 9);
-    else if (focus) this.flyTo(focus, this.camera.position.distanceTo(this.controls.target));
+    const k = this.unitBase / 0.045;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    if (focus) this.flyTo(focus, dist > 14 * k ? 9 * k : dist);
+  }
+
+  /** 占領を伴わない合戦（撃退など）の砲撃演出 */
+  playBattle(fromTown: number, toTown: number): void {
+    const a = this.snap?.towns[fromTown];
+    const b = this.snap?.towns[toTown];
+    if (!a || !b) return;
+    const now = this.time.value;
+    const x0 = px(a.lon), z0 = pz(a.lat), x1 = px(b.lon), z1 = pz(b.lat);
+    for (let k = 0; k < 6; k++) this.queue.push({ at: now + k * 0.2, run: () => this.fireShell(x0, z0, x1, z1, false) });
   }
 
   private fireShell(x0: number, z0: number, x1: number, z1: number, big: boolean): void {
     const len = Math.hypot(x1 - x0, z1 - z0);
-    const j = 0.12 * this.unitScale;
+    const j = this.unitBase * 2.7 * this.unitScale;
     this.shells.push({
       x0: x0 + (Math.random() - 0.5) * j, z0: z0 + (Math.random() - 0.5) * j,
       x1: x1 + (Math.random() - 0.5) * j * 2, z1: z1 + (Math.random() - 0.5) * j * 2,
@@ -1497,7 +1693,7 @@ export class War3D {
   }
 
   private explode(x: number, z: number, power: number): void {
-    const s = 0.03 * this.unitScale * power;
+    const s = this.unitBase * 0.67 * this.unitScale * power;
     const y = LAND_H + s * 0.3;
     this.fire.emit(x, y + s, z, 0, 0, 0, s * 5, 0.18, 0.5, 0.9, 0.7, 0.45, 0.6, 0.25, 0.05);
     for (let i = 0; i < 16 * power; i++) {
@@ -1592,7 +1788,8 @@ export class War3D {
     }
 
     // ズームに応じた部隊スケール
-    const scale = THREE.MathUtils.clamp(dist / 2.6, 1, 7);
+    const k = this.unitBase / 0.045; // 戦域の縮尺（日本=1）
+    const scale = THREE.MathUtils.clamp(dist / (2.6 * k), 1, 7);
     if (Math.abs(scale - this.layoutScale) / Math.max(this.layoutScale, 0.001) > 0.12) {
       this.unitScale = scale;
       this.layoutScale = scale;
@@ -1602,25 +1799,25 @@ export class War3D {
     this.animatePlanes(t);
 
     // 遠近に応じた表示
-    const near = THREE.MathUtils.clamp((26 - dist) / 14, 0, 1);
+    const near = THREE.MathUtils.clamp((26 * k - dist) / (14 * k), 0, 1);
     (this.townLines.material as THREE.LineBasicMaterial).opacity = 0.38 * near;
     this.townLines.visible = near > 0.01;
-    for (const line of this.routeLines) line.visible = dist < 30;
-    const labelVis = THREE.MathUtils.clamp((dist - 5) / 8, 0, 1);
+    for (const line of this.routeLines) line.visible = dist < 30 * k;
+    const labelVis = THREE.MathUtils.clamp((dist - 5 * k) / (8 * k), 0, 1);
     for (const label of this.prefLabels) {
       if (!label) continue;
       label.material.opacity = labelVis * 0.95;
       label.visible = labelVis > 0.01;
-      const s = THREE.MathUtils.clamp(dist * 0.05, 0.5, 4.2);
+      const s = THREE.MathUtils.clamp(dist * 0.05, 0.5 * k, 4.2 * k);
       label.scale.set(s * 2.6, s * 0.65, 1);
-      label.position.y = 0.3 + s * 0.2;
+      label.position.y = 0.3 * k + s * 0.2;
     }
-    const cloud = THREE.MathUtils.clamp((dist - 40) / 60, 0, 0.22);
+    const cloud = THREE.MathUtils.clamp((dist - 40 * k) / (60 * k), 0, 0.22);
     for (const [i, c] of this.clouds.entries()) {
       c.visible = cloud > 0.01;
       c.material.opacity = cloud;
-      c.position.x += dt * 0.12 * (0.5 + hash(i));
-      if (c.position.x > 55) c.position.x = -45;
+      c.position.x += dt * 0.12 * k * (0.5 + hash(i));
+      if (c.position.x > this.bounds.max.x + 10 * k) c.position.x = this.bounds.min.x - 10 * k;
     }
     const fog = this.scene.fog as THREE.Fog;
     fog.near = dist * 1.6;
@@ -1628,7 +1825,7 @@ export class War3D {
     (this.ocean.material as THREE.ShaderMaterial).uniforms.uFar.value = dist * 4 + 40;
 
     // 影は近景のみ（太陽と影カメラを注視点に追従）
-    const shadows = dist < 22 && !this.lowQuality;
+    const shadows = dist < 22 * k && !this.lowQuality;
     this.sun.castShadow = shadows;
     if (shadows) {
       const target = this.controls.target;
@@ -1670,7 +1867,7 @@ export class War3D {
   }
 
   private updateShells(dt: number): void {
-    const s = 0.05 * this.unitScale;
+    const s = this.unitBase * 1.1 * this.unitScale;
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const sh = this.shells[i];
       sh.t += dt / sh.dur;
@@ -1688,12 +1885,12 @@ export class War3D {
   }
 
   private animateMarches(t: number): void {
-    const size = 0.045 * this.unitScale;
+    const size = this.unitBase * this.unitScale;
     this.soldiers.count = this.garrisonCount;
     this.tanks.count = this.tankCount;
     this.ships.begin();
     for (const m of this.marches) {
-      const speed = (0.18 * this.unitScale) / m.len;
+      const speed = (this.unitBase * 4 * this.unitScale) / m.len;
       const span = Math.min(0.5, (m.n * size * 1.3) / m.len);
       for (let i = 0; i < m.n; i++) {
         const p = ((t * speed + (i / m.n) * span) % 0.86) + 0.02;
@@ -1725,7 +1922,7 @@ export class War3D {
       const capital = snap.towns[snap.prefs[snap.player - 1]?.cap ?? -1];
       const cx = march ? march.bx : capital ? px(capital.lon) : 0;
       const cz = march ? march.bz : capital ? pz(capital.lat) : 0;
-      const size = 0.06 * this.unitScale;
+      const size = this.unitBase * 1.33 * this.unitScale;
       const r = size * 9;
       const color = colorOf(snap.player);
       for (let i = 0; i < count; i++) {
@@ -1753,8 +1950,8 @@ export class War3D {
     this.camKey = key;
     const w = this.el.clientWidth;
     const h = this.el.clientHeight;
-    const lift = 0.045 * this.unitScale * 1.6;
-    const show = dist > 1.6;
+    const lift = this.unitBase * this.unitScale * 1.6;
+    const show = dist > 1.6 * (this.unitBase / 0.045);
     const placed: number[] = [];
     for (const { el, stack } of this.counters) {
       this.proj.set(stack.x, LAND_H + lift, stack.z).project(this.camera);

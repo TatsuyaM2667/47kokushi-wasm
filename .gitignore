@@ -5,3 +5,4 @@ public/engine.wasm
 *.log
 __pycache__/
 .DS_Store
+.cache/

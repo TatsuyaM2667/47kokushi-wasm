@@ -1,0 +1,1485 @@
+{
+ "japan": {
+  "national": "flags/iso-JP.svg",
+  "prefectures": [
+   "flags/Flag_of_Hokkaido_Prefecture.svg",
+   "flags/Flag_of_Aomori_Prefecture.svg",
+   "flags/Flag_of_Iwate_Prefecture.svg",
+   "flags/Flag_of_Miyagi_Prefecture.svg",
+   "flags/Flag_of_Akita_Prefecture.svg",
+   null,
+   "flags/Flag_of_Fukushima_Prefecture.svg",
+   "flags/Flag_of_Ibaraki_Prefecture.svg",
+   "flags/Flag_of_Tochigi_Prefecture.svg",
+   "flags/Flag_of_Gunma_Prefecture.svg",
+   "flags/Flag_of_Saitama_Prefecture.svg",
+   "flags/Flag_of_Chiba_Prefecture.svg",
+   "flags/Flag_of_Tokyo_Metropolis.svg",
+   "flags/Flag_of_Kanagawa_Prefecture.svg",
+   "flags/Flag_of_Niigata_Prefecture.svg",
+   "flags/Flag_of_Toyama_Prefecture.svg",
+   "flags/Flag_of_Ishikawa_Prefecture.svg",
+   "flags/Flag_of_Fukui_Prefecture.svg",
+   "flags/Flag_of_Yamanashi_Prefecture.svg",
+   "flags/Flag_of_Nagano_Prefecture.svg",
+   "flags/Flag_of_Gifu_Prefecture.svg",
+   "flags/Flag_of_Shizuoka_Prefecture.svg",
+   "flags/Flag_of_Aichi_Prefecture.svg",
+   "flags/Flag_of_Mie_Prefecture.svg",
+   "flags/Flag_of_Shiga_Prefecture.svg",
+   "flags/Flag_of_Kyoto_Prefecture.svg",
+   "flags/Flag_of_Osaka_Prefecture.svg",
+   "flags/Flag_of_Hyogo_Prefecture.svg",
+   "flags/Flag_of_Nara_Prefecture.svg",
+   "flags/Flag_of_Wakayama_Prefecture.svg",
+   "flags/Flag_of_Tottori_Prefecture.svg",
+   "flags/Flag_of_Shimane_Prefecture.svg",
+   "flags/Flag_of_Okayama_Prefecture.svg",
+   "flags/Flag_of_Hiroshima_Prefecture.svg",
+   "flags/Flag_of_Yamaguchi_Prefecture.svg",
+   "flags/Flag_of_Tokushima_Prefecture.svg",
+   "flags/Flag_of_Kagawa_Prefecture.svg",
+   "flags/Flag_of_Ehime_Prefecture.svg",
+   "flags/Flag_of_Kochi_Prefecture.svg",
+   "flags/Flag_of_Fukuoka_Prefecture.svg",
+   "flags/Flag_of_Saga_Prefecture.svg",
+   "flags/Flag_of_Nagasaki_Prefecture.svg",
+   "flags/Flag_of_Kumamoto_Prefecture.svg",
+   "flags/Flag_of_Oita_Prefecture.svg",
+   "flags/Flag_of_Miyazaki_Prefecture.svg",
+   "flags/Flag_of_Kagoshima_Prefecture.svg",
+   "flags/Flag_of_Okinawa_Prefecture.svg"
+  ]
+ },
+ "credits": {
+  "flags/Flag_of_Chernihiv_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Chernihiv Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Chernihiv_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Volyn_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Volyn Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Volyn_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Rivne_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Rivne Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Rivne_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Zhytomyr_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Zhytomyr Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Zhytomyr_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kyiv_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kyiv Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kyiv_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Saxony.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Saxony.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Saxony.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Liberec_Region.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Liberec Region.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Liberec_Region.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Karlovy_Vary_Region.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Karlovy Vary Region.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Karlovy_Vary_Region.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Bavaria_lozengy.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Bavaria (lozengy).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Bavaria_(lozengy).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_South_Bohemian_Region.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of South Bohemian Region.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_South_Bohemian_Region.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Pskov_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Pskov Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Pskov_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Latgale.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Latgale.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Latgale.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Rhineland_Palatinate.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Rhineland-Palatinate.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Rhineland-Palatinate.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-LU.svg": {
+   "source": "region-flags (npm)",
+   "file": "LU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Namur_Province.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Namur Province.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Namur_Province.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Province_of_Luxembourg.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Province of Luxembourg.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Province_of_Luxembourg.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Province_of_Lie_ge.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Province of Liège.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Province_of_Liège.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ceuta.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ceuta.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ceuta.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Schleswig_Holstein.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Schleswig-Holstein.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Schleswig-Holstein.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-GB-NIR.svg": {
+   "source": "region-flags (npm)",
+   "file": "GB-NIR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Olomouc_Region.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Olomouc Region.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Olomouc_Region.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Valle_d_Aosta.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Valle d'Aosta.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Valle_d'Aosta.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Valais.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Valais.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Valais.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Piedmont.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Piedmont.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Piedmont.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Lombardy.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Lombardy.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Lombardy.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Graubu_nden.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Graubünden.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Graubünden.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Trentino_South_Tyrol.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Trentino-South Tyrol.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Trentino-South_Tyrol.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Groningen.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Groningen.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Groningen.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Lower_Saxony.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Lower Saxony.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Lower_Saxony.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Drenthe.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Drenthe.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Drenthe.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Overijssel.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Overijssel.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Overijssel.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_North_Rhine_Westphalia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of North Rhine-Westphalia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_North_Rhine-Westphalia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Gelderland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Gelderland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Gelderland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Limburg_Netherlands.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Limburg (Netherlands).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Limburg_(Netherlands).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Auvergne_Rho_ne_Alpes.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Auvergne-Rhône-Alpes.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Auvergne-Rhône-Alpes.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Murmansk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Murmansk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Murmansk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Karelia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Karelia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Karelia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kainuu.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kainuu.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kainuu.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Leningrad_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Leningrad Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Leningrad_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Melilla.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Melilla.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Melilla.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Emilia_Romagna.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Emilia-Romagna.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Emilia-Romagna.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Marche.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Marche.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Marche.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Nouvelle_Aquitaine.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Nouvelle-Aquitaine.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Nouvelle-Aquitaine.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Navarre.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Navarre.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Navarre.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Basque_Country.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Basque Country.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Basque_Country.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Aragon.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Aragon.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Aragon.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Occitania.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Occitania.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Occitania.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Catalonia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Catalonia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Catalonia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-ME.svg": {
+   "source": "region-flags (npm)",
+   "file": "ME.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Republika_Srpska.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Republika Srpska.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Republika_Srpska.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Zeeland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Zeeland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Zeeland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_North_Brabant.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of North Brabant.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_North_Brabant.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Schaffhausen.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Schaffhausen.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Schaffhausen.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Zu_rich.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Zürich.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Zürich.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Aargau.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Aargau.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Aargau.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Basel_Landschaft.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Basel-Landschaft.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Basel-Landschaft.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Solothurn.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Solothurn.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Solothurn.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Jura.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Jura.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Jura.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Geneva.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Geneva.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Geneva.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Vaud.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Vaud.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Vaud.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Neucha_tel.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Neuchâtel.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Neuchâtel.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Extremadura.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Extremadura.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Extremadura.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Brandenburg.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Brandenburg.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Brandenburg.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-MD.svg": {
+   "source": "region-flags (npm)",
+   "file": "MD.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Chernivtsi_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Chernivtsi Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Chernivtsi_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Odesa_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Odesa Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Odesa_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Lviv_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Lviv Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Lviv_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kaliningrad_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kaliningrad Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kaliningrad_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Smolensk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Smolensk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Smolensk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Bryansk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Bryansk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Bryansk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Sumy_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Sumy Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Sumy_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Belgorod_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Belgorod Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Belgorod_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kharkiv_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kharkiv Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kharkiv_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Voronezh_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Voronezh Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Voronezh_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Rostov_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Rostov Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Rostov_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Donetsk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Donetsk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Donetsk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Andaluci_a.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Andalucía.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Andalucía.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Saratov.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Saratov.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Saratov.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Volgograd_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Volgograd Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Volgograd_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kherson_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kherson Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kherson_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Galicia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Galicia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Galicia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Castile_and_Leo_n.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Castile and León.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Castile_and_León.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-GB-WLS.svg": {
+   "source": "region-flags (npm)",
+   "file": "GB-WLS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GB-ENG.svg": {
+   "source": "region-flags (npm)",
+   "file": "GB-ENG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GB-SCT.svg": {
+   "source": "region-flags (npm)",
+   "file": "GB-SCT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_the_Brussels_Capital_Region.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Brussels-Capital Region.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Brussels-Capital_Region.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Uusimaa.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Uusimaa.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Uusimaa.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_M_re_og_Romsdal.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Møre og Romsdal.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Møre_og_Romsdal.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Abruzzo.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Abruzzo.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Abruzzo.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Apulia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Apulia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Apulia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Basilicata.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Basilicata.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Basilicata.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Campania.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Campania.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Campania.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tuscany.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tuscany.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tuscany.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Valencian_Community_2x3.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Valencian Community (2x3).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Valencian_Community_(2x3).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Region_of_Murcia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Region of Murcia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Region_of_Murcia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Asturias.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Asturias.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Asturias.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Cantabria.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Cantabria.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Cantabria.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Normandie.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Normandie.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Normandie.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_South_Holland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of South Holland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_South_Holland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_North_Holland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of North Holland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_North_Holland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Friesland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Friesland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Friesland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hamburg.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hamburg.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hamburg.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-MT.svg": {
+   "source": "region-flags (npm)",
+   "file": "MT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Sicily.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Sicily.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Sicily.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Balearic_Islands.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Balearic Islands.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Balearic_Islands.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Sardinia_Italy.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Sardinia, Italy.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Sardinia,_Italy.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Corsica.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Corsica.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Corsica.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-AX.svg": {
+   "source": "region-flags (npm)",
+   "file": "AX.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FO.svg": {
+   "source": "region-flags (npm)",
+   "file": "FO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Poltava_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Poltava Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Poltava_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kirovohrad_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kirovohrad Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kirovohrad_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Bern.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Bern.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Bern.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Lucerne.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Lucerne.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Lucerne.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Zug.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Zug.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Zug.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Uri.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Uri.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Uri.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Schwyz.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Schwyz.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Schwyz.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Nidwalden.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Nidwalden.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Nidwalden.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Fribourg.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Fribourg.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Fribourg.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Obwalden.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Obwalden.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Obwalden.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Canton_of_Appenzell_Innerrhoden.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Canton of Appenzell Innerrhoden.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Canton_of_Appenzell_Innerrhoden.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_La_Rioja_with_coat_of_arms.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of La Rioja (with coat of arms).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_La_Rioja_(with_coat_of_arms).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Castile_La_Mancha.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Castile-La Mancha.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Castile-La_Mancha.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Flevoland.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Flevoland.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Flevoland.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Utrecht_province.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Utrecht (province).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Utrecht_(province).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hesse.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hesse.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hesse.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Saxony_Anhalt.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Saxony-Anhalt.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Saxony-Anhalt.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Berlin.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Berlin.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Berlin.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Bashkortostan.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Bashkortostan.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Bashkortostan.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Lipetsk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Lipetsk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Lipetsk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ulyanovsk_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ulyanovsk Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ulyanovsk_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kaluga_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kaluga Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kaluga_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Yaroslavl_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Yaroslavl Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Yaroslavl_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Vladimir_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Vladimir Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Vladimir_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ryazan_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ryazan Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ryazan_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tula_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tula Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tula_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Vologda.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Vologda.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Vologda.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Novgorod_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Novgorod Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Novgorod_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tver_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tver Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tver_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kirov_Oblast.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kirov Oblast.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kirov_Oblast.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Perm_Krai.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Perm Krai.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Perm_Krai.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Northern_Savonia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Northern Savonia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Northern_Savonia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Southern_Ostrobothnia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Southern Ostrobothnia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Southern_Ostrobothnia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Pirkanmaa.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Pirkanmaa.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Pirkanmaa.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tavastia_Proper.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tavastia Proper.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tavastia_Proper.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Umbria.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Umbria.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Umbria.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Centre_Val_de_Loire.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Centre-Val de Loire.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Centre-Val_de_Loire.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Community_of_Madrid.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Community of Madrid.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Community_of_Madrid.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-CY.svg": {
+   "source": "region-flags (npm)",
+   "file": "CY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-UA.svg": {
+   "source": "region-flags (npm)",
+   "file": "UA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BY.svg": {
+   "source": "region-flags (npm)",
+   "file": "BY.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LT.svg": {
+   "source": "region-flags (npm)",
+   "file": "LT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "CZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DE.svg": {
+   "source": "region-flags (npm)",
+   "file": "DE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-EE.svg": {
+   "source": "region-flags (npm)",
+   "file": "EE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-LV.svg": {
+   "source": "region-flags (npm)",
+   "file": "LV.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-RU.svg": {
+   "source": "region-flags (npm)",
+   "file": "RU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NO.svg": {
+   "source": "region-flags (npm)",
+   "file": "NO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SE.svg": {
+   "source": "region-flags (npm)",
+   "file": "SE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FI.svg": {
+   "source": "region-flags (npm)",
+   "file": "FI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-FR.svg": {
+   "source": "region-flags (npm)",
+   "file": "FR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BE.svg": {
+   "source": "region-flags (npm)",
+   "file": "BE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GE.svg": {
+   "source": "region-flags (npm)",
+   "file": "GE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-MK.svg": {
+   "source": "region-flags (npm)",
+   "file": "MK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AL.svg": {
+   "source": "region-flags (npm)",
+   "file": "AL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AZ.svg": {
+   "source": "region-flags (npm)",
+   "file": "AZ.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-XK.svg": {
+   "source": "region-flags (npm)",
+   "file": "XK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-TR.svg": {
+   "source": "region-flags (npm)",
+   "file": "TR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-ES.svg": {
+   "source": "region-flags (npm)",
+   "file": "ES.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AM.svg": {
+   "source": "region-flags (npm)",
+   "file": "AM.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-DK.svg": {
+   "source": "region-flags (npm)",
+   "file": "DK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-RO.svg": {
+   "source": "region-flags (npm)",
+   "file": "RO.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HU.svg": {
+   "source": "region-flags (npm)",
+   "file": "HU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SK.svg": {
+   "source": "region-flags (npm)",
+   "file": "SK.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PL.svg": {
+   "source": "region-flags (npm)",
+   "file": "PL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IE.svg": {
+   "source": "region-flags (npm)",
+   "file": "IE.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GB.svg": {
+   "source": "region-flags (npm)",
+   "file": "GB.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-GR.svg": {
+   "source": "region-flags (npm)",
+   "file": "GR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-AT.svg": {
+   "source": "region-flags (npm)",
+   "file": "AT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IT.svg": {
+   "source": "region-flags (npm)",
+   "file": "IT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-CH.svg": {
+   "source": "region-flags (npm)",
+   "file": "CH.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-NL.svg": {
+   "source": "region-flags (npm)",
+   "file": "NL.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-RS.svg": {
+   "source": "region-flags (npm)",
+   "file": "RS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-HR.svg": {
+   "source": "region-flags (npm)",
+   "file": "HR.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-SI.svg": {
+   "source": "region-flags (npm)",
+   "file": "SI.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BG.svg": {
+   "source": "region-flags (npm)",
+   "file": "BG.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-BA.svg": {
+   "source": "region-flags (npm)",
+   "file": "BA.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-PT.svg": {
+   "source": "region-flags (npm)",
+   "file": "PT.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-IS.svg": {
+   "source": "region-flags (npm)",
+   "file": "IS.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/Flag_of_Germany_1935_1945.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Germany (1935–1945).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Germany_(1935–1945).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_NSDAP_1920_1945.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the NSDAP (1920–1945).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_NSDAP_(1920–1945).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Protectorate_of_Bohemia_and_Moravia.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Protectorate of Bohemia and Moravia.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Protectorate_of_Bohemia_and_Moravia.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Italy_1861_1946.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Italy (1861–1946).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Italy_(1861–1946).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Soviet_Union_1936_1955.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Soviet Union (1936–1955).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Soviet_Union_(1936–1955).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Poland_1928_1980.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Poland (1928–1980).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Poland_(1928–1980).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Bandera_FE_JONS.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Bandera FE JONS.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bandera_FE_JONS.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hungary_1920_1946.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hungary (1920–1946).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hungary_(1920–1946).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Yugoslavia_1918_1941.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Yugoslavia (1918–1941).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Yugoslavia_(1918–1941).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Greece_1822_1978.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Greece (1822-1978).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Greece_(1822-1978).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_the_Republican_People_s_Party_Turkey.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of the Republican People's Party (Turkey).svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_Republican_People's_Party_(Turkey).svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hokkaido_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hokkaido Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hokkaido_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Aomori_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Aomori Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Aomori_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Iwate_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Iwate Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Iwate_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Miyagi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Miyagi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Miyagi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Akita_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Akita Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Akita_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Fukushima_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Fukushima Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Fukushima_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ibaraki_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ibaraki Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ibaraki_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tochigi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tochigi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tochigi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Gunma_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Gunma Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Gunma_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Saitama_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Saitama Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Saitama_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Chiba_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Chiba Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Chiba_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tokyo_Metropolis.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tokyo Metropolis.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tokyo_Metropolis.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kanagawa_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kanagawa Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kanagawa_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Niigata_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Niigata Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Niigata_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Toyama_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Toyama Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Toyama_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ishikawa_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ishikawa Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ishikawa_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Fukui_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Fukui Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Fukui_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Yamanashi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Yamanashi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Yamanashi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Nagano_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Nagano Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Nagano_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Gifu_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Gifu Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Gifu_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Shizuoka_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Shizuoka Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Shizuoka_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Aichi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Aichi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Aichi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Mie_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Mie Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Mie_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Shiga_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Shiga Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Shiga_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kyoto_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kyoto Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kyoto_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Osaka_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Osaka Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Osaka_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hyogo_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hyogo Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hyogo_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Nara_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Nara Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Nara_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Wakayama_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Wakayama Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Wakayama_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tottori_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tottori Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tottori_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Shimane_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Shimane Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Shimane_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Okayama_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Okayama Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Okayama_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Hiroshima_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Hiroshima Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Hiroshima_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Yamaguchi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Yamaguchi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Yamaguchi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Tokushima_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Tokushima Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Tokushima_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kagawa_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kagawa Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kagawa_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Ehime_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Ehime Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Ehime_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kochi_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kochi Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kochi_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Fukuoka_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Fukuoka Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Fukuoka_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Saga_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Saga Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Saga_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Nagasaki_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Nagasaki Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Nagasaki_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kumamoto_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kumamoto Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kumamoto_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Oita_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Oita Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Oita_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Miyazaki_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Miyazaki Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Miyazaki_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Kagoshima_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Kagoshima Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kagoshima_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/Flag_of_Okinawa_Prefecture.svg": {
+   "source": "Wikimedia Commons",
+   "file": "Flag of Okinawa Prefecture.svg",
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Okinawa_Prefecture.svg",
+   "license": "Commons の各ファイル頁を参照（公的な旗の多くはパブリックドメイン）"
+  },
+  "flags/iso-JP.svg": {
+   "source": "region-flags (npm)",
+   "file": "JP.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  },
+  "flags/iso-EU.svg": {
+   "source": "region-flags (npm)",
+   "file": "EU.svg",
+   "license": "Public Domain / 著作権対象外（region-flags COPYING）"
+  }
+ }
+}

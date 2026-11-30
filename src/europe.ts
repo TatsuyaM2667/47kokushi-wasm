@@ -1,19 +1,39 @@
 import type { CallArgs } from "./types";
 
+export type EuropeScenario = "1939" | "modern";
+
 export interface EuropeCountryMeta {
   id: string;
   name: string;
   nameJa: string;
+  /** シナリオ開始時の実効支配者（例：1939年のオストマルクはドイツ） */
+  owner: string;
   subregion: string;
+  capital: [number, number];
+  capProvince: number;
   label: [number, number];
+  flag: string | null;
+  party: { name: string; nameJa: string; flag: string | null } | null;
+}
+
+export interface EuropeProvince {
+  id: number;
+  name: string;
+  nameJa: string;
+  country: string;
+  flag: string | null;
+  lon: number;
+  lat: number;
 }
 
 export interface EuropeData {
   meta: {
     title: string;
+    date: string;
     sources: string[];
   };
   countries: EuropeCountryMeta[];
+  provinces: EuropeProvince[];
   adjacency: Record<string, string[]>;
   topology: unknown;
 }
@@ -61,6 +81,7 @@ export interface EuropeCall {
 export interface EuropeSave {
   version: number;
   mode: "europe";
+  scenario?: EuropeScenario;
   setup: CallArgs;
   calls: EuropeCall[];
   savedAt: string;
@@ -73,7 +94,10 @@ export interface EuropeOdds {
   max: number;
 }
 
-const SAVE_KEY = "47kokushi-europe-save-v1";
+const SAVE_KEYS: Record<EuropeScenario, string> = {
+  "1939": "47kokushi-europe1939-save-v1",
+  modern: "47kokushi-europe-modern-save-v1",
+};
 const COMMAND_NAMES = ["経済", "安定", "動員", "攻撃"] as const;
 
 function hashString(value: string): number {
@@ -85,21 +109,45 @@ function hashString(value: string): number {
   return hash >>> 0;
 }
 
+// ゲームバランス用の国力の重み（史実の兵力・GDPの再現ではない）。載っていない国は1
+const POWER: Record<string, number> = {
+  GER: 2.3, SOV: 2.0, FRA: 1.7, GBR: 1.6, ITA: 1.45, POL: 1.2, SPA: 1.05, ROM: 1.05, YUG: 1.0, TUR: 0.9,
+  RUS: 2.0, DEU: 1.6, UKR: 1.25,
+};
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
 export class EuropeGame {
   private payload: EuropeData | null = null;
+  private readonly cache = new Map<EuropeScenario, EuropeData>();
+  scenario: EuropeScenario = "1939";
   private setup: CallArgs = [0, 0, 1, 1];
   private calls: EuropeCall[] = [];
   private recording = true;
   private snap: EuropeSnapshot | null = null;
 
-  async load(): Promise<void> {
-    const response = await fetch(new URL("data/europe.json", document.baseURI));
-    if (!response.ok) throw new Error(`欧州データの読み込みに失敗しました (${response.status})`);
-    this.payload = await response.json() as EuropeData;
+  async load(scenario: EuropeScenario): Promise<EuropeData> {
+    let data = this.cache.get(scenario);
+    if (!data) {
+      const response = await fetch(new URL(`data/europe-${scenario}.json`, document.baseURI));
+      if (!response.ok) throw new Error(`欧州データの読み込みに失敗しました (${response.status})`);
+      data = (await response.json()) as EuropeData;
+      this.cache.set(scenario, data);
+    }
+    this.scenario = scenario;
+    this.payload = data;
+    return data;
+  }
+
+  /** 自分で旗を持つ（開始時に独立している）国だけが操作できる */
+  playable(): EuropeCountryMeta[] {
+    return this.payload?.countries.filter((c) => c.owner === c.id) ?? [];
+  }
+
+  country(id: string): EuropeCountryMeta | undefined {
+    return this.payload?.countries.find((c) => c.id === id);
   }
 
   get data(): EuropeData {
@@ -148,22 +196,27 @@ export class EuropeGame {
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
       return rng / 4294967296;
     };
+    const size = new Map<string, number>();
+    for (const p of data.provinces) size.set(p.country, (size.get(p.country) ?? 0) + 1);
     const nations = data.countries.map((country) => {
       const h = hashString(country.id);
+      const provinces = size.get(country.id) ?? 1;
       return {
         id: country.id,
-        owner: country.id,
-        troops: 2200 + (h % 7) * 260 + Math.floor(next() * 600),
-        economy: 2 + (h % 3),
+        owner: country.owner,
+        // 州の数（国の大きさ）と国力の重みから決める。史実の兵力ではない
+        troops: Math.round((1300 + Math.min(provinces, 40) * 70 + (h % 7) * 160 + Math.floor(next() * 400)) * (POWER[country.id] ?? 1)),
+        economy: 2 + (h % 3) + ((POWER[country.id] ?? 1) > 1.4 ? 2 : provinces > 20 ? 1 : 0),
         stability: 54 + (h % 15),
-        industry: 1 + (h % 3),
+        industry: 1 + (h % 3) + Math.round(((POWER[country.id] ?? 1) - 1) * 3),
       };
     });
+    const [year, month] = data.meta.date.split("-").map(Number);
     this.snap = {
       seed,
       turn: 0,
-      year: 1939,
-      month: 9,
+      year,
+      month,
       player,
       selected: player,
       difficulty,
@@ -257,8 +310,10 @@ export class EuropeGame {
       target.troops = Math.max(100, target.troops - defenderLoss);
       target.stability = clamp(target.stability + 3, 12, 90);
     }
-    const verb = win ? "制圧した" : "撃退された";
-    return `${this.nameOf(from.owner)}が${this.nameOf(target.id)}を${verb}（勝算 ${(odds * 100).toFixed(0)}%）。`;
+    const chance = `（勝算 ${(odds * 100).toFixed(0)}%）`;
+    return win
+      ? `${this.nameOf(from.owner)}が${this.nameOf(target.id)}を制圧した${chance}。`
+      : `${this.nameOf(from.owner)}は${this.nameOf(target.id)}に撃退された${chance}。`;
   }
 
   private perform(call: EuropeCall): void {
@@ -320,7 +375,7 @@ export class EuropeGame {
     state.budget += Math.floor(income);
     state.food += Math.floor(food);
     state.turn += 1;
-    state.month = ((state.month - 1) % 12) + 1;
+    state.month = (state.month % 12) + 1;
     if (state.month === 1) state.year += 1;
     state.ap = state.apMax;
 
@@ -370,14 +425,15 @@ export class EuropeGame {
     return {
       version: 1,
       mode: "europe",
+      scenario: this.scenario,
       setup: this.setup.slice() as CallArgs,
       calls: this.calls.map((call) => ({ name: call.name, args: call.args.slice() as CallArgs })),
       savedAt: new Date().toISOString(),
     };
   }
 
-  hasSave(): EuropeSave | null {
-    const raw = localStorage.getItem(SAVE_KEY);
+  hasSave(scenario = this.scenario): EuropeSave | null {
+    const raw = localStorage.getItem(SAVE_KEYS[scenario]);
     if (!raw) return null;
     try {
       const data = JSON.parse(raw) as EuropeSave;
@@ -388,7 +444,7 @@ export class EuropeGame {
   }
 
   saveLocal(): void {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(this.exportSave()));
+    localStorage.setItem(SAVE_KEYS[this.scenario], JSON.stringify(this.exportSave()));
   }
 
   replay(data: EuropeSave): EuropeSnapshot {
