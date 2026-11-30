@@ -4,12 +4,18 @@
 // 国＝勢力（県に当たる）、州＝町。陸の隣接は地図の共有境界、航路は国同士の海の隣接と島の連結から作る。
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
+import { treatiesOf } from "../src/treaties.ts";
 
 const SCENARIOS = {
   "1939": { file: "europe-1939", cities: "europe", start: [1939, 9], typhoon: -91, terrain: 0.01, win: "欧州統一！ 欧州を一つにまとめた。" },
   modern: { file: "europe-modern", cities: "europe", start: [2027, 4], typhoon: -91, terrain: 0.01, win: "欧州統一！ 欧州を一つにまとめた。" },
   world1939: { file: "world-1939", cities: "world", start: [1939, 9], typhoon: -91, terrain: 0.005, win: "世界統一！ 全世界を一つにまとめた。" },
   worldmodern: { file: "world-modern", cities: "world", start: [2027, 4], typhoon: -91, terrain: 0.005, win: "世界統一！ 全世界を一つにまとめた。" },
+  // 中世・近世ヨーロッパ（scripts/build-medieval.mjs が作るデータ。同盟・体制はデータの中に書いてある）
+  ...Object.fromEntries([1000, 1200, 1400, 1530, 1650, 1815].map((y) => [`m${y}`, {
+    file: `medieval-${y}`, cities: "europe", start: [y, 1], typhoon: -91, terrain: 0.01, win: "欧州統一！ 欧州をひとつの王冠のもとにまとめた。",
+    words: { capital: "首都", election: "諸侯会議" },
+  }])),
 };
 
 // 首都の位置で大まかな地域に分ける（地域を丸ごと押さえると行動力が増える）
@@ -131,23 +137,20 @@ function build(id, cfg) {
   const ally = (list, months = 120) => { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (f(list[i]) && f(list[j])) rels.push(`  rel(${f(list[i])}, ${f(list[j])}, 60);\n  treaty(${f(list[i])}, ${f(list[j])}, 1, ${months});`); };
   const enemy = (a, b) => { if (f(a) && f(b)) rels.push(`  rel(${f(a)}, ${f(b)}, -90);`); };
   const pact = (a, b, months) => { if (f(a) && f(b)) rels.push(`  rel(${f(a)}, ${f(b)}, 20);\n  treaty(${f(a)}, ${f(b)}, 2, ${months});`); };
-  if (id.endsWith("1939")) {
-    ally(["GER", "ITA"]);
-    ally(["GBR", "FRA", "POL"]);
-    pact("GER", "SOV", 21); // 独ソ不可侵条約（1941年6月まで）
-    enemy("GER", "POL");
-    enemy("G740", "G710"); // 日中戦争
-    if (f("G740") && f("GER")) rels.push(`  rel(${f("G740")}, ${f("GER")}, 40);`);
-  } else {
-    ally(["USA", "GBR", "FRA", "DEU", "ITA", "POL", "CAN", "ESP", "NLD", "BEL", "NOR", "DNK", "PRT", "TUR", "GRC", "CZE", "HUN", "ROU", "BGR", "SVK", "SVN", "HRV", "EST", "LVA", "LTU", "FIN", "SWE", "ALB", "MNE", "MKD", "LUX", "ISL"]);
-    ally(["RUS", "BLR"]);
-    enemy("RUS", "UKR");
+  // 条約の枠組みと開戦中の組は src/treaties.ts（画面も同じ表を読んで条約名を出す）
+  const { frames, wars } = treatiesOf(id);
+  for (const frame of frames) {
+    if (frame.kind === "pact") for (let i = 0; i < frame.members.length; i++) for (let j = i + 1; j < frame.members.length; j++) pact(frame.members[i], frame.members[j], frame.months ?? 120);
+    else if (frame.kind === "friendship") for (let i = 0; i < frame.members.length; i++) for (let j = i + 1; j < frame.members.length; j++) { if (f(frame.members[i]) && f(frame.members[j])) rels.push(`  rel(${f(frame.members[i])}, ${f(frame.members[j])}, 40);`); }
+    else ally(frame.members, frame.months ?? 120);
   }
+  for (const [a, b] of wars) enemy(a, b);
 
   // 開始時の体制：与党から（0民主 1君主・権威主義 2ファシズム 3共産）
   const MODERN_COMMUNIST = ["CHN", "PRK", "CUB", "VNM", "LAO"];
   const MODERN_AUTHORITARIAN = ["SAU", "ARE", "OMN", "QAT", "KWT", "BHR", "BRN", "SWZ", "JOR", "MAR", "RUS", "BLR", "IRN", "SYR", "TKM", "TJK", "UZB", "AZE", "ERI", "EGY", "KAZ", "MMR", "AFG"];
   const ideology = countries.map((c) => {
+    if (typeof c.ideology === "number") return c.ideology;
     const party = c.party?.nameJa ?? "";
     if (id.endsWith("1939")) {
       if (c.id === "G740" || /国家社会主義|ファシスト|ファランヘ|フリンカ/.test(party)) return 2;
@@ -180,7 +183,7 @@ export const TYPHOON_LAT: f64 = ${cfg.typhoon};
 export const TERRAIN_SCALE: f64 = ${cfg.terrain};
 export const WORD_TOWN: string = "地域";
 export const WORD_CAPITAL: string = "首都";
-export const WORD_ELECTION: string = "総選挙";
+export const WORD_ELECTION: string = ${q(cfg.words?.election ?? "総選挙")};
 export const WIN_TEXT: string = ${q(cfg.win)};
 export const PICKED_TEXT: string = "国を選んだ。月を進めて覇権を目指そう。";
 export const INITIAL_OWNER: i32[] = ${arr(owner)};

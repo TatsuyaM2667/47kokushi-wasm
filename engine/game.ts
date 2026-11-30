@@ -250,6 +250,15 @@ function hasTreaty(a: i32, b: i32, bit: i32): bool {
   return (game.treaty[k] & bit) != 0 && game.treatyTurns[k] > 0;
 }
 
+/** 約束の種類の名前（1同盟 2停戦 4交易） */
+function treatyText(bits: i32): string {
+  let names: string[] = [];
+  if ((bits & 1) != 0) names.push("同盟");
+  if ((bits & 2) != 0) names.push("停戦・不可侵");
+  if ((bits & 4) != 0) names.push("交易");
+  return names.join("・");
+}
+
 function setTreaty(a: i32, b: i32, bit: i32, months: i32): void {
   let k = idx(a, b);
   game.treaty[k] |= bit;
@@ -611,8 +620,8 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
     message(false, "このゲームは終わっている。");
     return snapshot();
   }
-  // 出陣（8）は行動力を使わない
-  if (game.ap <= 0 && kind != 8) {
+  // 出陣（8）と約束の破棄（11 の種類4）は行動力を使わない
+  if (game.ap <= 0 && kind != 8 && !(kind == 11 && c == 4)) {
     message(false, "行動力が足りない。月を進めよう。");
     return snapshot();
   }
@@ -888,7 +897,9 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
   let link = reach(from, to);
   if (link == 0) { message(false, "隣り合った" + WORD_TOWN + "にしか攻め込めない。"); return false; }
   if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) {
-    message(false, "約束があるので攻められない。");
+    let k = idx(fid, b.owner);
+    message(false, faction(b.owner).name + "とは" + treatyText(game.treaty[k] & 3) + "（あと" + game.treatyTurns[k].toString()
+      + "か月）があるので攻められない。外交から破棄できる。");
     return false;
   }
   let sent = clampI(troops, 100, a.troops);
@@ -966,15 +977,22 @@ function doDiplomacy(target: i32, type: i32, f: Faction): void {
   else if (type == 4) cost = 0.0;
   else cost = 0.0;
   if (type == 4) {
+    // 約束の破棄：行動力は使わないが、相手とその同盟国の信用、国内の支持を失う
     let k = idx(game.player, target);
+    let names = treatyText(game.treaty[k]);
+    if (names.length == 0) { message(false, ef.name + "とは何の約束もない。"); return; }
     game.treaty[k] = 0;
     game.treatyTurns[k] = 0;
     let k2 = idx(target, game.player);
     game.treaty[k2] = 0;
     game.treatyTurns[k2] = 0;
-    adjustRel(game.player, target, -14);
-    spend(game.player);
-    message(true, ef.name + "との約束を破った。周囲の信用が下がった。");
+    adjustRel(game.player, target, -40);
+    for (let o = 1; o <= PREF_COUNT; o++) {
+      if (o != target && o != game.player && hasTreaty(o, target, 1)) adjustRel(game.player, o, -8);
+    }
+    f.support = clamp(f.support - 3.0, 5.0, 95.0);
+    addNews(4, f.name + "が" + ef.name + "との" + names + "を破棄した。");
+    message(true, ef.name + "との" + names + "を破棄した。相手とその同盟国の信用、国内の支持が下がった。");
     return;
   }
   let rel = game.rel[idx(game.player, target)];

@@ -56,3 +56,47 @@ for (const [scenario, file, player] of [["1939", "europe-1939", "FRA"], ["modern
     assert.ok(s.factions.filter((f) => f.alive).length > 3);
   });
 }
+
+test("中世・近世：1530年はハプスブルク家（ナポリはスペイン領）、全ての国に同梱の旗がある", async () => {
+  const { existsSync } = await import("node:fs");
+  const d = await data("medieval-1530");
+  const { call } = await engine("m1530");
+  const spain = fid(d, "spain");
+  const s = call("boot", 5, spain, 1, 3);
+  assert.equal(s.year, 1530);
+  const naples = d.provinces.findIndex((p) => p.country === "naples");
+  assert.equal(s.towns[naples].o, spain, "ナポリ王国はスペインの支配下で始まる");
+  assert.ok(s.treaty[spain * (s.factions.length + 1) + fid(d, "archduchy-of-austria")] & 1, "スペインとオーストリアは同盟");
+  for (const year of [1000, 1200, 1400, 1530, 1650, 1815]) {
+    const m = await data(`medieval-${year}`);
+    for (const c of m.countries) assert.ok(c.flag && existsSync(new URL(`../public/${c.flag}`, import.meta.url)), `${year} ${c.name} の旗`);
+  }
+});
+
+for (const [scenario, file, player] of [["m1000", "medieval-1000", "byzantine-empire"], ["m1815", "medieval-1815", "prussia"]]) {
+  test(`${scenario}：2年回しても止まらない`, async () => {
+    const d = await data(file);
+    const { call } = await engine(scenario);
+    let s = call("boot", 9, fid(d, player), 1, 3);
+    for (let i = 0; i < 24 && s.result === 0; i++) s = call("nextMonth");
+    assert.ok(s.turn > 0 && s.factions.filter((f) => f.alive).length > 3);
+  });
+}
+
+test("約束：同盟の相手には攻め込めず理由が出る。破棄すれば行動力0でも攻め込める", async () => {
+  const d = await data("world-1939");
+  const { call } = await engine("world1939");
+  const ger = fid(d, "GER"), ita = fid(d, "ITA");
+  let s = call("boot", 3, ger, 1, 3);
+  // 鋼鉄協約：独伊は同盟
+  assert.ok(s.treaty[ger * (s.factions.length + 1) + ita] & 1);
+  const it = s.towns.find((x) => x.o === ita);
+  const blocked = call("cmd", 8, s.towns.find((x) => x.o === ger).id, it.id, 500);
+  assert.equal(blocked.ok, 0);
+  while (s.ap > 0) s = call("cmd", 3, s.towns.find((x) => x.o === ger).id, 0, 0);
+  const broken = call("cmd", 11, 0, ita, 4);
+  assert.equal(broken.ok, 1, "行動力0でも破棄できる");
+  assert.equal(broken.treaty[ger * (s.factions.length + 1) + ita], 0);
+  assert.ok(broken.self.support < s.self.support, "支持が下がる");
+  assert.match(broken.news[0].text, /鋼鉄|同盟/);
+});

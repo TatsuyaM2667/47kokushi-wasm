@@ -5,8 +5,9 @@ import type { TileMode } from "./map";
 import { War3D } from "./war3d";
 import { handleAudioInput, play, renderAudioSettings } from "./audio";
 import type { Theater } from "./war3d";
-import { loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
+import { isMedieval, loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
 import { dueEvents, eventCalls, type HistoryEvent } from "./history";
+import { treatiesOf } from "./treaties";
 import { animate } from "animejs";
 import type { Odds, SaveData, Snapshot, TownView } from "./types";
 import { PREF_NAMES, SPECIALS, STARS } from "../engine/data";
@@ -135,7 +136,21 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
   { id: "modern", title: "現代欧州", date: "現在", lead: "今日の国境と州。45か国・736州を、国旗と州旗とともに。" },
   { id: "world1939", title: "世界大戦前夜", date: "1939年9月1日", lead: "植民地帝国の時代の全世界。英仏の植民地、大日本帝国、満洲国、中華民国まで。" },
   { id: "worldmodern", title: "現代世界", date: "現在", lead: "今日の全世界の国と州。" },
+  // 中世・近世ヨーロッパ（題と説明は scripts/build-medieval.mjs の STAGES と同じ）
+  { id: "m1000", title: "ビザンツ帝国の最盛期", date: "1000年", lead: "バシレイオス2世のビザンツ帝国とオットー3世の神聖ローマ帝国。キエフ・ルーシ、後ウマイヤ朝、第一次ブルガリア帝国。" },
+  { id: "m1200", title: "十字軍の時代", date: "1200年", lead: "第4回十字軍の前夜。シュタウフェン朝とヴェルフ家が争う帝国、アンジュー帝国、ルーシ諸公国、シチリア王国。" },
+  { id: "m1400", title: "百年戦争とオスマンの台頭", date: "1400年", lead: "縮んだビザンツにオスマン朝とティムール朝が迫る。カルマル同盟、ポーランド＝リトアニア、ドイツ騎士団、ブルゴーニュ公国。" },
+  { id: "m1530", title: "カール5世とハプスブルク家", date: "1530年", lead: "スペインとオーストリアのハプスブルク家、宗教改革の諸侯、スレイマン1世のオスマン帝国。" },
+  { id: "m1650", title: "ウェストファリア体制", date: "1650年", lead: "三十年戦争の後。分かれた帝国の選帝侯・諸侯、バルト海帝国スウェーデン、ポーランド＝リトアニア共和国。" },
+  { id: "m1815", title: "ウィーン体制とドイツ連邦", date: "1815年", lead: "ナポレオン後のウィーン会議。ドイツ統一前のオーストリア帝国とプロイセン、ドイツ連邦の諸邦、両シチリア王国。" },
 ];
+/** シナリオ選びの札に出す旗（すべて同梱のファイル） */
+const SCENARIO_EMBLEMS: Partial<Record<Scenario, string>> = {
+  "1939": "flags/Flag_of_Poland_1928_1980.svg", modern: "flags/iso-EU.svg", world1939: "flags/iso-UN.svg", worldmodern: "flags/iso-UN.svg",
+  m1000: "flags/tpl/Golden_Greek_cross_and_discs_of_the_Byzantine_Empire.png", m1200: "flags/tpl/War_flag_of_the_Holy_Roman_Empire_1200_1350.png",
+  m1400: "flags/tpl/Flag_of_Ottoman_Empire_1499_1517.png", m1530: "flags/tpl/Banner_of_Charles_V_as_Holy_Roman_Emperor.png",
+  m1650: "flags/tpl/Flag_of_the_Habsburg_Monarchy.png", m1815: "flags/tpl/Flag_of_the_Austrian_Empire_1804_1867.png",
+};
 
 const JAPAN_THEATER: Theater = {
   id: "japan", topology: "data/municipalities.json", routes: "data/routes.json",
@@ -157,6 +172,7 @@ interface Realm {
   words: { unit: string; town: string; towns: string; capital: string; election: string; start: string; official: string };
 }
 const JAPAN_WORDS: Realm["words"] = { unit: "県", town: "町", towns: "市町村", capital: "県庁", election: "知事選", start: "この県で始める", official: "知事として天下を目指す" };
+const MEDIEVAL_WORDS: Realm["words"] = { unit: "国", town: "地域", towns: "地域", capital: "首都", election: "諸侯会議", start: "この国で始める", official: "君主として欧州の覇権を目指す" };
 const WORLD_WORDS: Realm["words"] = { unit: "国", town: "地域", towns: "地域", capital: "首都", election: "総選挙", start: "この国で始める", official: "国の指導者として覇権を目指す" };
 
 function japanRealm(startTowns: number[]): Realm {
@@ -182,7 +198,7 @@ async function loadRealm(id: Scenario): Promise<Realm> {
     id, names: data.countries.map((c) => c.nameJa || c.name), flags: data.countries.map((c) => c.flag),
     stars: startTowns.map((n) => (n > 120 ? 1 : n > 40 ? 2 : n > 15 ? 3 : n > 5 ? 4 : 5)),
     playable: data.countries.map((_, i) => i + 1).filter((f) => startTowns[f - 1] > 0), startTowns,
-    ids: data.countries.map((c) => c.id), data, words: WORLD_WORDS,
+    ids: data.countries.map((c) => c.id), data, words: isMedieval(id) ? MEDIEVAL_WORDS : WORLD_WORDS,
   };
 }
 
@@ -242,6 +258,23 @@ function treatyNames(a: number, b: number): string {
   return names.join("・") || "なし";
 }
 
+/** 勢力番号 → 条約表の id（欧州・世界は国 id、日本は県の番号） */
+const factionKey = (n: number): string => realm.ids[n - 1] ?? String(n);
+
+/** 2勢力が共に入っている条約の枠組み（NATO・ドイツ連邦など） */
+function treatyFrames(a: number, b: number): string[] {
+  const ka = factionKey(a), kb = factionKey(b);
+  return treatiesOf(realm.id).frames.filter((f) => f.kind !== "friendship" && f.members.includes(ka) && f.members.includes(kb)).map((f) => f.name);
+}
+
+/** 約束の中身：種類・枠組み・残りの月数 */
+function treatyDetail(a: number, b: number): string {
+  if (!treatyAt(a, b)) return "なし";
+  const frames = treatyFrames(a, b);
+  const months = snap.treatyTurns[a * (snap.factions.length + 1) + b] ?? 0;
+  return `${treatyNames(a, b)}${frames.map((f) => `「${f}」`).join("")}・あと${months}か月`;
+}
+
 const reachCache = new Map<number, number>();
 /** 攻め込める経路：0=不可 1=陸 2=航路（隣り合う町だけ） */
 function reachTown(a: TownView, b: TownView): number {
@@ -261,6 +294,16 @@ const IDEOLOGIES = [
   { name: "ファシズム", color: "#3b3b3b", note: "攻め+10%・支持-4" },
   { name: "共産主義", color: "#a32a1f", note: "徴兵・募兵+25%・収入-5%" },
 ];
+// 中世・近世では同じ4つの体制を当時の呼び名で出す（効果は同じ）
+const MEDIEVAL_IDEOLOGIES = [
+  { ...IDEOLOGIES[0], name: "共和制" },
+  { ...IDEOLOGIES[1], name: "封建君主制" },
+  { ...IDEOLOGIES[2], name: "絶対王政" },
+  { ...IDEOLOGIES[3], name: "神権政治" },
+];
+const ideologies = () => (isMedieval(realm.id) ? MEDIEVAL_IDEOLOGIES : IDEOLOGIES);
+/** 航空（飛行機）は中世では騎兵として見せる */
+const AIR = () => (isMedieval(realm.id) ? "騎兵" : "航空");
 const TECHS = [
   { name: "歩兵装備", note: "攻め +8%/段階" },
   { name: "要塞", note: "守り +8%/段階" },
@@ -281,6 +324,10 @@ function adjacentTown(a: TownView, b: TownView): boolean {
 // ---------- 戦域 ----------
 function worldTheater(r: Realm): Theater {
   const topology = r.data?.topology as Theater["topology"];
+  if (isMedieval(r.id)) {
+    // 中世・近世：鉄道・近代都市・旅客機は無し。地形は欧州と同じ
+    return { id: r.id, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16, dem: "data/dem-europe.json", demExag: 6, medieval: true };
+  }
   if (r.id.startsWith("world")) {
     return {
       id: r.id, topology, center: [10, 20], scale: 1, home: [20, 30, 300], maxDistance: 700, unitBase: 0.5,
@@ -316,7 +363,8 @@ async function ensureTheater(target: Scenario): Promise<void> {
     sitesByTown = new Map();
     // 世界の名所（欧州は範囲内のものだけ）
     const sites = await fetch(new URL("data/landmarks-world.json", document.baseURI)).then((r) => (r.ok ? r.json() : { items: [] })) as { items: [number, number, number, string, number][] };
-    war.setSites(sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
+    // 中世・近世は近代の名所（エッフェル塔など）を出さない
+    war.setSites(isMedieval(target) ? [] : sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
   }
   await war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
   war.setPrefLabels(realm.names.map((_, i) => prefLabel(i + 1)));
@@ -342,8 +390,7 @@ function hasSave(s: Scenario): boolean {
 
 async function renderSetup(): Promise<void> {
   $("#scenarioCards").innerHTML = SCENARIOS.map((s) => {
-    const emblem = s.id === "japan" ? flagsData.japan.national : s.id === "1939" ? "flags/Flag_of_Poland_1928_1980.svg"
-      : s.id === "modern" ? "flags/iso-EU.svg" : "flags/iso-UN.svg";
+    const emblem = s.id === "japan" ? flagsData.japan.national : SCENARIO_EMBLEMS[s.id] ?? null;
     return `<button class="scenario-card frame${s.id === setupScenario ? " selected" : ""}" data-action="pickScenario" data-scenario="${s.id}">
       ${flagImg(emblem, "scenario-emblem")}
       <span class="scenario-date">${s.date}</span>
@@ -423,11 +470,11 @@ function renderTopbar(flag: string | null, color: string, name: string, sub: str
 
 function renderHud(): void {
   const self = snap.self;
-  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${IDEOLOGIES[self.ideology]?.name ?? ""}・${DIFFICULTY_LONG[snap.difficulty]}`, [
+  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${ideologies()[self.ideology]?.name ?? ""}・${DIFFICULTY_LONG[snap.difficulty]}`, [
     { icon: "gold", label: "研究費", value: NUM(self.budget) },
     { icon: "rifle", label: "装備", value: NUM(self.equip) },
     { icon: "ship", label: "船", value: String(self.ships) },
-    { icon: "plane", label: "航空", value: `${self.air}<small>T${self.airTech}</small>` },
+    { icon: "plane", label: AIR(), value: `${self.air}<small>T${self.airTech}</small>` },
     { icon: "morale", label: "士気", value: String(self.morale) },
     { icon: "people", label: "支持", value: `${Math.round(self.support)}%`, cls: self.support < 52 ? "warn" : "good" },
     { icon: "hourglass", label: "行動力", value: `${snap.ap}/${snap.apMax}`, cls: "ap" },
@@ -511,13 +558,24 @@ function renderDiplomacyPanel(): string {
     seen.add(target.o);
     const f = factionById(target.o);
     const rel = relationAt(snap.player, target.o);
-    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${IDEOLOGIES[f.ideology]?.name ?? ""}</small></td>
+    rows.push(`<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td><td>${PERSONALITY_NAMES[f.personality]}<br><small>${ideologies()[f.ideology]?.name ?? ""}</small></td>
       <td class="num ${rel >= 0 ? "good" : "warn"}">${rel > 0 ? "+" : ""}${rel}</td><td>${treatyNames(snap.player, target.o)}</td>
       <td class="actions"><button class="small" data-action="diplo" data-target="${target.o}" data-type="0">同盟</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="1">停戦</button>
       <button class="small" data-action="diplo" data-target="${target.o}" data-type="2">交易</button></td></tr>`);
   }
-  return `${proposals}<div class="panel-section"><h3>外交（行動力1）</h3>
+  // 結んでいる約束（隣り合っていない相手も含む）と、プレイヤーが入っている枠組み
+  const partners = snap.factions.filter((f) => f.alive && f.id !== snap.player && treatyAt(snap.player, f.id));
+  const myFrames = treatiesOf(realm.id).frames.filter((f) => f.kind !== "friendship" && f.members.includes(factionKey(snap.player))
+    && partners.some((p) => f.members.includes(factionKey(p.id))));
+  const treatyRows = partners.map((f) => `<tr><td>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}</td>
+    <td>${html(treatyDetail(snap.player, f.id))}</td>
+    <td class="actions"><button class="small danger" data-action="breakTreaty" data-target="${f.id}">破棄</button></td></tr>`).join("");
+  const treaties = partners.length ? `<div class="panel-section"><h3>結んでいる約束<small>破棄は行動力不要</small></h3>
+    <table class="table"><thead><tr><th>相手</th><th>約束</th><th></th></tr></thead><tbody>${treatyRows}</tbody></table>
+    ${myFrames.map((f) => `<div class="row"><span class="grow">${html(f.name)}</span><button class="small danger" data-action="leaveFrame" data-frame="${html(f.name)}">枠組みから離脱</button></div>`).join("")}
+    <p class="hint">同盟・停戦の相手には攻め込めない。破棄すると相手との関係が大きく下がり、相手の同盟国の信用と国内の支持も下がる。</p></div>` : "";
+  return `${proposals}${treaties}<div class="panel-section"><h3>外交（行動力1）</h3>
     <table class="table"><thead><tr><th>勢力</th><th>気質</th><th>関係</th><th>約束</th><th></th></tr></thead>
     <tbody>${rows.join("") || "<tr><td colspan='5'>隣り合う勢力がない。</td></tr>"}</tbody></table>
     <p class="hint">申し出は行動力1。断られても行動力は戻らない。</p>
@@ -566,21 +624,21 @@ function renderMenuPanel(): string {
 
 function renderResearchPanel(): string {
   const self = snap.self;
-  const ideo = IDEOLOGIES[self.ideology] ?? IDEOLOGIES[0];
+  const ideo = ideologies()[self.ideology] ?? ideologies()[0];
   const pip = (level: number, max: number): string => `<span class="pips">${"◆".repeat(level)}${"◇".repeat(max - level)}</span>`;
   const rows = TECHS.map((t, i) => {
     const level = self.tech[i] ?? 0;
     return `<div class="tech-row"><div><b>${t.name}</b>${pip(level, 3)}<small>${t.note}</small></div>
       ${level < 3 ? `<button class="small" data-action="cmd" data-kind="18" data-a="${i}" data-b="0">研究<small>${40 * (level + 1)}</small></button>` : "<span class='hint'>完了</span>"}</div>`;
   }).join("");
-  const air = `<div class="tech-row"><div><b>航空</b>${pip(self.airTech, 3)}<small>航空力 +5%/段階</small></div>
+  const air = `<div class="tech-row"><div><b>${AIR()}</b>${pip(self.airTech, 3)}<small>${AIR()}の力 +5%/段階</small></div>
     ${self.airTech < 3 ? `<button class="small" data-action="cmd" data-kind="17" data-a="${self.airTech + 1}" data-b="0">研究<small>${(self.airTech + 1) * 45}</small></button>` : "<span class='hint'>完了</span>"}</div>`;
-  const ideologies = IDEOLOGIES.map((d, i) => `<button class="ideology${i === self.ideology ? " selected" : ""}" data-action="cmd" data-kind="19" data-a="${i}" data-b="0"${i === self.ideology ? " disabled" : ""}>
+  const choices = ideologies().map((d, i) => `<button class="ideology${i === self.ideology ? " selected" : ""}" data-action="cmd" data-kind="19" data-a="${i}" data-b="0"${i === self.ideology ? " disabled" : ""}>
     <i style="background:${d.color}"></i><b>${d.name}</b><small>${d.note}</small></button>`).join("");
   return `<div class="panel-section"><h3>研究<small>行動力1</small></h3><div class="tech-tree">${rows}${air}</div></div>
     <div class="panel-section"><h3>体制<small>転換 行動力1・士気-10</small></h3>
       <p class="current-ideology"><i style="background:${ideo.color}"></i>現在：<b>${ideo.name}</b></p>
-      <div class="ideology-grid">${ideologies}</div>
+      <div class="ideology-grid">${choices}</div>
       <p class="hint">転換すると士気が下がり、しばらく混乱する。</p></div>`;
 }
 
@@ -618,8 +676,12 @@ let flagKind = "すべて";
 
 async function loadTemplates(): Promise<FlagTemplate[]> {
   if (templates) return templates;
-  const res = await fetch(new URL("data/templates.json", document.baseURI));
-  const data = res.ok ? ((await res.json()) as { templates: FlagTemplate[] }) : { templates: [] };
+  // 家紋・旗印などのテンプレートと、集めた歴史上の国旗・紋章（heraldry.json）
+  const [data, heraldry] = await Promise.all(["data/templates.json", "data/heraldry.json"].map(async (file) => {
+    const res = await fetch(new URL(file, document.baseURI));
+    return res.ok ? ((await res.json()) as { templates: FlagTemplate[] }) : { templates: [] };
+  }));
+  data.templates = [...data.templates, ...heraldry.templates];
   const prefs = PREF_NAMES.map((name, i) => ({ src: flagsData.japan.prefectures[i] ?? "", name: `${name}の県旗`, kind: "都道府県旗", era: "現代" })).filter((t) => t.src);
   const real = Object.entries(flagsData.credits)
     .filter(([src]) => !flagsData.japan.prefectures.includes(src))
@@ -760,12 +822,12 @@ function renderRight(): void {
         <div class="row"><span>兵</span><input id="moveRange" class="grow" type="range" min="100" max="${Math.max(100, t.tr)}" step="100" value="${Math.max(100, Math.floor(t.tr / 2 / 100) * 100)}" />
           <b id="moveValue">${NUM(Math.max(100, Math.floor(t.tr / 2 / 100) * 100))}</b></div>
         <button class="grow" data-action="moveTroops" data-from="${t.id}">移動する</button></div>
-      <div class="panel-section"><h3>調達・航空<small>行動力1</small></h3>
+      <div class="panel-section"><h3>調達・${AIR()}<small>行動力1</small></h3>
         <div class="command-grid">
           ${commandButton("武器 +20", "装備を補充", 16, 4, 0)}
-          ${commandButton("戦闘機 +3", "航空力を補充", 16, 3, 1)}
+          ${commandButton(isMedieval(realm.id) ? "騎兵 +3" : "戦闘機 +3", `${AIR()}を補充`, 16, 3, 1)}
           ${snap.self.airTech < 3
-            ? commandButton(`航空技術 T${snap.self.airTech + 1}`, `予算 ${(snap.self.airTech + 1) * 45}`, 17, snap.self.airTech + 1)
+            ? commandButton(`${AIR()}技術 T${snap.self.airTech + 1}`, `予算 ${(snap.self.airTech + 1) * 45}`, 17, snap.self.airTech + 1)
             : `<button class="cmd" disabled>航空技術 最高<small>T3</small></button>`}
         </div></div>`;
   } else {
@@ -776,7 +838,10 @@ function renderRight(): void {
       return `<option value="${s.id}"${s.id === attackFrom ? " selected" : ""}>${route ? `【${route}】` : ""}${html(s.n)}（${NUM(s.tr)}兵）</option>`;
     }).join("");
     const max = townById(attackFrom)?.tr ?? 0;
-    commands = `<div class="panel-section"><h3>出陣<small>行動力不要</small></h3>
+    const blocked = (treatyAt(snap.player, t.o) & 3) !== 0;
+    const treatyBox = blocked ? `<div class="treaty-block"><p>${icon("shield")}<b>${html(prefLabel(t.o))}</b>とは<b>${html(treatyDetail(snap.player, t.o))}</b>があるので攻め込めない。</p>
+      <button class="small danger" data-action="breakTreaty" data-target="${t.o}">約束を破棄する</button></div>` : "";
+    commands = `<div class="panel-section"><h3>出陣<small>行動力不要</small></h3>${treatyBox}
       ${sources.length
         ? `<label class="field">出撃元<select id="fromTown">${options}</select></label>
           <div class="row"><span>兵</span><input id="troopsRange" class="grow" type="range" min="100" max="${Math.max(100, max)}" step="100" value="${Math.min(attackTroops, Math.max(100, max))}" />
@@ -939,6 +1004,7 @@ async function showCredits(): Promise<void> {
       <li>日本：国土交通省 国土数値情報 行政区域データ（N03、CC BY 4.0）。人口は総務省 国勢調査（machi-report 整理）。</li>
       <li>欧州 1939年：CShapes 2.0（Schvitz, Rüegger, Girardin, Cederman, Weidmann, Gleditsch, CC BY-NC-SA 4.0）。オストマルク、ベーメン・メーレン保護領、スロバキア、カルパト・ウクライナ、メーメル地方の帰属は1939年9月1日時点に合わせて分割。この派生データも CC BY-NC-SA 4.0。</li>
       <li>欧州の州と現代の国境：Natural Earth 10m（パブリックドメイン）。</li>
+      <li>中世・近世ヨーロッパの国境：aourednik/historical-basemaps（GPL-3.0）。神聖ローマ帝国の諸侯への分割は近似。史料の旗が見つからない国は架空の紋章旗（自動生成）。</li>
       <li>欧州・世界の地形：Mapzen Terrain Tiles（SRTM, GMTED2010, ETOPO1 ほか）。都市・鉄道：Natural Earth 10m（パブリックドメイン）。全国の名所：国土数値情報 観光資源 P12-14（国土交通省）。</li>
       <li>日本の地形：国土地理院 標高タイル（DEM）。鉄道（JR在来線・新幹線）：国土数値情報 鉄道データ N02-23（国土交通省、CC BY 4.0）。</li>
     </ul>
@@ -1195,6 +1261,37 @@ async function handleAction(action: string, el: Element): Promise<void> {
         showModal(`${snap.year}年${snap.month}月の戦果${gained > 0 ? ` ＋${gained}町` : ""}`,
           `<p class="cutin-line">${html(snap.report)}</p><p class="hint">${html(snap.news.slice(0, 4).map((n) => n.text).join("／"))}</p>`, cutin);
       }
+      break;
+    }
+    case "breakTreaty": {
+      const target = attr("data-target");
+      showModal("約束の破棄", `<p><b>${html(prefLabel(target))}</b>との<b>${html(treatyDetail(snap.player, target))}</b>を破棄する。</p>
+        <ul class="advice-list"><li>相手との関係 -40</li><li>相手の同盟国からの信用 -8</li><li>国内の支持 -3</li><li>行動力は使わない</li></ul>
+        <div class="row"><button class="primary danger grow" data-action="breakConfirm" data-target="${target}">破棄する</button><button data-action="closeModal">やめる</button></div>`);
+      break;
+    }
+    case "breakConfirm":
+      hideModal();
+      apply(engine.cmd(11, 0, attr("data-target"), 4));
+      break;
+    case "leaveFrame": {
+      const frame = treatiesOf(realm.id).frames.find((f) => f.name === el.getAttribute("data-frame"));
+      if (!frame) break;
+      const members = snap.factions.filter((f) => f.alive && f.id !== snap.player && treatyAt(snap.player, f.id) && frame.members.includes(factionKey(f.id)));
+      showModal(`${frame.name}から離脱`, `<p>次の${members.length}か国との約束をすべて破棄する。</p>
+        <p>${members.map((f) => `${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}`).join("　")}</p>
+        <p class="hint">それぞれとの関係 -40、国内の支持 -3（国ごと）。行動力は使わない。</p>
+        <div class="row"><button class="primary danger grow" data-action="leaveConfirm" data-frame="${html(frame.name)}">離脱する</button><button data-action="closeModal">やめる</button></div>`);
+      break;
+    }
+    case "leaveConfirm": {
+      hideModal();
+      const frame = treatiesOf(realm.id).frames.find((f) => f.name === el.getAttribute("data-frame"));
+      let next = snap;
+      for (const f of snap.factions) {
+        if (f.alive && f.id !== snap.player && treatyAt(snap.player, f.id) && frame?.members.includes(factionKey(f.id))) next = engine.cmd(11, 0, f.id, 4);
+      }
+      apply(next);
       break;
     }
     case "eventChoice":

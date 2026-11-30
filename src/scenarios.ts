@@ -1,13 +1,23 @@
 // 欧州・世界シナリオの地図データ（国・州・境界）。ゲームの計算は日本版と同じ Wasm エンジンで、
 // scripts/build-engines.mjs がこのデータから public/engine-<id>.wasm を作る（国＝勢力、州＝町）。
 
-export type WorldScenario = "1939" | "modern" | "world1939" | "worldmodern";
+export type MedievalScenario = "m1000" | "m1200" | "m1400" | "m1530" | "m1650" | "m1815";
+export type WorldScenario = "1939" | "modern" | "world1939" | "worldmodern" | MedievalScenario;
+
+/** 中世・近世ヨーロッパ（scripts/build-medieval.mjs が作る） */
+export const isMedieval = (id: string): id is MedievalScenario => /^m\d{4}$/.test(id);
 
 export const SCENARIO_FILES: Record<WorldScenario, string> = {
   "1939": "data/europe-1939.json",
   modern: "data/europe-modern.json",
   world1939: "data/world-1939.json",
   worldmodern: "data/world-modern.json",
+  m1000: "data/medieval-1000.json",
+  m1200: "data/medieval-1200.json",
+  m1400: "data/medieval-1400.json",
+  m1530: "data/medieval-1530.json",
+  m1650: "data/medieval-1650.json",
+  m1815: "data/medieval-1815.json",
 };
 
 export interface CountryMeta {
