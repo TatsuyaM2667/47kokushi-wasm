@@ -574,6 +574,7 @@ function renderMenuPanel(): string {
       <button data-action="exportSave">セーブを書き出す</button>
       <button data-action="importSave">セーブを読み込む（ファイル）</button>
       <button data-action="credits">旗と地図の出典</button>
+      ${offlineButton()}
       <button data-action="restart" class="danger">タイトルへ戻る</button>
     </div></div>
     <div class="panel-section"><h3>遊び方</h3>
@@ -929,6 +930,7 @@ function renderEuropeLeft(): void {
       <button data-action="euroExport">セーブを書き出す</button>
       <button data-action="importSave">セーブを読み込む（ファイル）</button>
       <button data-action="credits">旗と地図の出典</button>
+      ${offlineButton()}
       <button data-action="restart" class="danger">タイトルへ戻る</button>
     </div><p class="hint">シナリオごとに別々に保存される。</p></div>
     <div class="panel-section"><h3>地図</h3><p class="hint">${europeGame.data.meta.sources.map(html).join("<br>")}</p></div>`;
@@ -1146,6 +1148,34 @@ function showContinueMenu(): void {
     : "<p>セーブが見つからない。</p>");
 }
 
+// ---------- オフライン ----------
+/** Service Worker はWebページのときだけ（デスクトップ版はファイルを同梱している） */
+const canWorkOffline = "serviceWorker" in navigator && location.protocol.startsWith("http");
+if (canWorkOffline) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((error: unknown) => console.warn("オフライン機能を有効にできなかった", error));
+  });
+}
+
+function offlineButton(): string {
+  return canWorkOffline ? '<button data-action="cacheAll">オフライン用にすべて保存（旗・家紋を含む）</button>' : "";
+}
+
+async function cacheAll(): Promise<void> {
+  const reg = await navigator.serviceWorker.ready;
+  if (!reg.active) throw new Error("オフライン機能がまだ準備できていない。少し待ってからもう一度。");
+  showModal("オフライン用に保存", `<p id="cacheProgress">保存しています…</p><div class="load-bar"><i id="cacheBar"></i></div>`);
+  const channel = new MessageChannel();
+  channel.port1.onmessage = (event: MessageEvent<{ done: number; total: number; finished?: boolean }>) => {
+    const { done, total, finished } = event.data;
+    const text = document.querySelector("#cacheProgress");
+    const bar = document.querySelector<HTMLElement>("#cacheBar");
+    if (text) text.textContent = finished ? `完了。${total}個のファイルを保存した。通信がなくても遊べる。` : `${done} / ${total}`;
+    if (bar) bar.style.width = `${Math.round((done / total) * 100)}%`;
+  };
+  reg.active.postMessage({ type: "cache-all" }, [channel.port2]);
+}
+
 // ---------- 開始 ----------
 async function enterGame(target: Scenario, boot: () => void): Promise<void> {
   showScreen("app");
@@ -1237,6 +1267,9 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "credits":
       await showCredits();
+      break;
+    case "cacheAll":
+      await cacheAll();
       break;
     case "backToTitle":
       showScreen("title");

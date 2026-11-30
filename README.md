@@ -50,6 +50,29 @@ node scripts/build-maps.mjs
 
 Natural Earth と CShapes の一括配布ファイルを `.cache/maps/` に落とし、`public/data/europe-*.json` と `public/flags/` を作ります。旗は取り込み済みのファイルを再取得しません。
 
+## オフラインで遊ぶ
+
+- **Web版**：一度開くと、ゲーム本体（地図データ・エンジン）が端末に保存され、次からは通信なしでも起動できます。旗や家紋も含めて全部保存するには、ゲーム内メニューの「オフライン用にすべて保存」を押してください。
+- **デスクトップ版**：すべてのファイルをアプリに同梱しているので、最初から通信不要です。
+
+## デスクトップ版（Chimera Linux / Arch Linux）
+
+Tauri（WebKitGTK）で Web 版をそのまま動かします。
+
+```sh
+# Chimera Linux
+doas apk add webkitgtk-devel gtk+3-devel libsoup-devel librsvg-devel
+# Arch Linux
+sudo pacman -S --needed webkit2gtk-4.1 gtk3 libsoup3 librsvg rust nodejs npm
+
+npm ci
+npm run app:build                          # src-tauri/target/release/kokushi47
+PREFIX="$HOME/.local" sh packaging/install.sh   # 自分だけ（アプリランチャーに「四十七国志」が出る）
+doas sh packaging/install.sh                    # 全ユーザー（/usr/local）
+```
+
+Arch Linux は `cd packaging/arch && makepkg -si` でもパッケージにできます。
+
 ## 開発
 
 ```sh
