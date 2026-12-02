@@ -1039,6 +1039,27 @@ interface March {
   owner: number;
 }
 
+/** 地上戦：攻め手が前進しながら撃ち、守り手が応射し、倒れた兵はその場に伏せる */
+const SKIRMISH_SECONDS = 3.4;
+interface Skirmish {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  start: number;
+  dur: number;
+  won: boolean;
+  atk: string;
+  def: string;
+  nA: number;
+  nD: number;
+  tanks: number;
+  /** 各兵が倒れた時刻（倒れていなければ Infinity）と、戦車の最後の発砲時刻 */
+  downA: number[];
+  downD: number[];
+  shotT: number[];
+}
+
 const SEA_COLOR = new THREE.Color(0x0b1f2c);
 const FOG_COLOR = new THREE.Color(0x0a1218);
 
@@ -1147,6 +1168,7 @@ export class War3D {
   private readonly bigFlagTexture: THREE.CanvasTexture;
   private stacks: Stack[] = [];
   private marches: March[] = [];
+  private skirmishes: Skirmish[] = [];
   private garrisonCount = 0;
   private tankCount = 0;
   private arrows = new THREE.Group();
@@ -1180,6 +1202,7 @@ export class War3D {
   private fly: { target: THREE.Vector3; dist: number; t: number } | null = null;
   private bounds = new THREE.Box3();
   private frameMs = 16;
+  private frameDt = 0.016;
   private slowFrames = 0;
   private lowQuality = false;
   private camKey = "";
@@ -2876,10 +2899,22 @@ export class War3D {
         z1 = pz(b.lat);
       const captured = changedSet.has(o.to);
       if (!focus && involved(o)) focus = new THREE.Vector3(x1, 0, z1);
-      for (let k = 0; k < 6; k++) {
+      const fight = !o.sea && slot <= 5; // 地上戦は同時に5か所まで（重くならないように）
+      if (fight) {
+        const atk = o.owner === player ? "#ff5a36" : colorOf(o.owner);
+        const d = prev.towns[o.to]?.o ?? 0;
+        const def = d === player ? "#ff5a36" : colorOf(d);
         this.queue.push({
-          at: now + delay + k * 0.18,
-          run: () => this.fireShell(x0, z0, x1, z1, k === 5 && captured),
+          at: now + delay,
+          run: () => this.startSkirmish(x0, z0, x1, z1, captured, atk, def, o.troops),
+        });
+      }
+      // 後方の砲兵の支援射撃（地上戦があるときは控えめに）
+      const shells = fight ? 3 : 6;
+      for (let k = 0; k < shells; k++) {
+        this.queue.push({
+          at: now + delay + k * (fight ? 0.7 : 0.18),
+          run: () => this.fireShell(x0, z0, x1, z1, k === shells - 1 && captured),
         });
       }
       this.queue.push({
@@ -2897,7 +2932,7 @@ export class War3D {
           this.baseColor(o.to, prev.towns[o.to]?.o ?? 0, c),
         );
         this.queue.push({
-          at: now + delay + 1.6,
+          at: now + delay + (fight ? SKIRMISH_SECONDS - 0.4 : 1.6),
           run: () => {
             this.townAnim.set(o.to, {
               from,
@@ -2966,29 +3001,169 @@ export class War3D {
     }
     const k = this.unitBase / 0.045;
     const dist = this.camera.position.distanceTo(this.controls.target);
-    if (focus) this.flyTo(focus, dist > 14 * k ? 9 * k : dist);
+    // 地上戦が見える距離まで寄る（すでに近ければそのまま）
+    if (focus) this.flyTo(focus, dist > 7 * k ? 6 * k : dist);
   }
 
-  /** 占領を伴わない合戦（撃退など）の砲撃演出 */
   /** 効果音を鳴らす先（main が audio.play を渡す） */
   onSound: (kind: "cannon" | "boom" | "plane" | "naval" | "capture") => void =
     () => undefined;
 
-  playBattle(fromTown: number, toTown: number): void {
-    const a = this.snap?.towns[fromTown];
-    const b = this.snap?.towns[toTown];
-    if (!a || !b) return;
-    const now = this.time.value;
-    const x0 = px(a.lon),
-      z0 = pz(a.lat),
-      x1 = px(b.lon),
-      z1 = pz(b.lat);
-    for (let k = 0; k < 6; k++)
-      this.queue.push({
-        at: now + k * 0.2,
-        run: () => this.fireShell(x0, z0, x1, z1, false),
-      });
-    this.launchSortie(x0, z0, x1, z1);
+  private startSkirmish(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    won: boolean,
+    atk: string,
+    def: string,
+    troops: number,
+  ): void {
+    if (this.skirmishes.length >= 6) this.skirmishes.shift();
+    const nA = Math.max(6, Math.min(14, Math.round(troops / 700)));
+    const nD = Math.max(5, Math.min(10, Math.round(nA * 0.75)));
+    // 勝った側は倒れる兵が少ない。倒れる時刻をあらかじめ決めておく
+    const fall = (n: number, share: number) =>
+      Array.from({ length: n }, () =>
+        Math.random() < share ? 0.5 + Math.random() * (SKIRMISH_SECONDS - 1) : Infinity,
+      );
+    this.skirmishes.push({
+      ax,
+      az,
+      bx,
+      bz,
+      start: this.time.value,
+      dur: SKIRMISH_SECONDS,
+      won,
+      atk,
+      def,
+      nA,
+      nD,
+      tanks: this.medieval ? 0 : Math.min(3, 1 + Math.floor(troops / 6000)),
+      downA: fall(nA, won ? 0.2 : 0.55),
+      downD: fall(nD, won ? 0.75 : 0.25),
+      shotT: [0, 0, 0],
+    });
+  }
+
+  /** 兵・戦車を並べ、射撃（曳光弾・発砲炎・矢）を出す。animateMarches の中で呼ぶ */
+  private animateSkirmishes(t: number, dt: number): void {
+    const size = this.unitBase * this.unitScale;
+    for (let si = this.skirmishes.length - 1; si >= 0; si--) {
+      const sk = this.skirmishes[si];
+      const age = t - sk.start;
+      if (age > sk.dur + 1.2) {
+        this.skirmishes.splice(si, 1);
+        continue;
+      }
+      const dx = sk.bx - sk.ax,
+        dz = sk.bz - sk.az;
+      const len = Math.hypot(dx, dz) || 0.01;
+      const ux = dx / len,
+        uz = dz / len; // 攻め手→守り手
+      const yaw = Math.atan2(ux, uz);
+      const p = Math.min(1, age / sk.dur);
+      // 戦場は町と町の間。勝てば攻め手は町へなだれ込み、負ければ引き下がる
+      const gap = Math.min(len * 0.4, size * 14);
+      const mid = 0.62;
+      const cx = sk.ax + dx * mid,
+        cz = sk.az + dz * mid;
+      const advance =
+        age > sk.dur
+          ? sk.won
+            ? gap * (1.1 + (age - sk.dur) * 1.5)
+            : -gap * (age - sk.dur) * 0.8
+          : gap * 0.9 * Math.min(1, p * 1.4);
+      const line = (n: number, i: number) => (i - (n - 1) / 2) * size * 1.25;
+      const pos = (side: number, n: number, i: number, back: number): [number, number] => {
+        const w = line(n, i) + (hash(i * 7 + side) - 0.5) * size * 0.6;
+        const along = back + (hash(i * 13 + side * 3) - 0.5) * size * 1.2;
+        return [cx - uz * w + ux * along, cz + ux * w + uz * along];
+      };
+      const fireAt = (fx: number, fz: number, fy: number, tx: number, tz: number, arrows: boolean) => {
+        const d = Math.hypot(tx - fx, tz - fz) || 0.01;
+        if (arrows) {
+          // 矢：放物線（sparks の重力 3.2 を前提に初速を決める）
+          const T = 0.7 + Math.min(0.5, d * 0.6);
+          const vy = (3.2 * T) / 2;
+          this.sparks.emit(fx, fy, fz, ((tx - fx) / T) * 1.25, vy, ((tz - fz) / T) * 1.25, size * 0.35, T, 0, 0.95, 0.85, 0.6, 0.6, 0.45, 0.3);
+          return;
+        }
+        const life = 0.16;
+        for (let k = 0; k < 6; k++) {
+          const back = -k * 0.018; // 弾の後ろに尾を引く
+          this.fire.emit(
+            fx + (tx - fx) * back, fy, fz + (tz - fz) * back,
+            ((tx - fx) / life) * 1.2, 0, ((tz - fz) / life) * 1.2,
+            size * (0.3 - k * 0.04), life, -0.3, 1, 0.92, 0.55, 1, 0.5, 0.1,
+          );
+        }
+        this.sparks.emit(fx, fy, fz, 0, size * 4, 0, size * 0.55, 0.06, 0, 1, 0.85, 0.4); // 発砲炎
+        if (Math.random() < 0.5)
+          this.smoke.emit(tx, groundY(tx, tz) + size * 0.2, tz, 0, size * 3, 0, size * 0.9, 0.7, 1.6, 0.45, 0.4, 0.32); // 着弾の土煙
+      };
+      const sides: [string, number, number[], number, number][] = [
+        [sk.atk, sk.nA, sk.downA, -gap + advance, 1],
+        [sk.def, sk.nD, sk.downD, size * 2, -1],
+      ];
+      for (const [color, n, down, back, dir] of sides) {
+        const face = dir > 0 ? yaw : yaw + Math.PI;
+        const enemy = dir > 0 ? sides[1] : sides[0];
+        for (let i = 0; i < n; i++) {
+          // 守り手は勝敗が決まったら消える（町を取られた／撃退した）
+          if (dir < 0 && age > sk.dur && sk.won) continue;
+          const [x, z] = pos(dir, n, i, back);
+          const y = groundY(x, z);
+          const fell = age - down[i];
+          const moving = dir > 0 && fell < 0 && (age < sk.dur * 0.7 || age > sk.dur) ? 1 : 0;
+          const idx = this.soldiers.push(x, y, z, face, size, color, moving);
+          if (idx < 0) continue;
+          if (fell > 0) {
+            this.soldiers.set(idx, x, y, z, face, size, -Math.min(1, fell / 0.35) * Math.PI * 0.5);
+            continue;
+          }
+          if (age > sk.dur) continue;
+          // 1秒に約1.5発。狙いは敵の列のどこか
+          if (Math.random() < dt * 1.5) {
+            const j = Math.floor(Math.random() * enemy[1]);
+            const [tx, tz] = pos(enemy[4], enemy[1], j, enemy[3]);
+            const c = Math.cos(face),
+              s2 = Math.sin(face);
+            const mx = x + (0.24 * c + 0.42 * s2) * size,
+              mz = z + (-0.24 * s2 + 0.42 * c) * size;
+            fireAt(mx, mz, y + size * 0.65, tx, tz, this.medieval);
+          }
+        }
+      }
+      // 戦車：歩兵の後ろから前進し、主砲を撃つたびに反動で下がる
+      for (let k = 0; k < sk.tanks; k++) {
+        const w = (k - (sk.tanks - 1) / 2) * size * 4;
+        const since = t - sk.shotT[k];
+        const recoil = since < 0.25 ? (1 - since / 0.25) * size * 0.35 : 0;
+        const along = -gap + advance - size * 3 - recoil;
+        const x = cx - uz * w + ux * along,
+          z = cz + ux * w + uz * along;
+        const y = groundY(x, z);
+        this.tanks.push(x, y, z, yaw, size * 0.85, sk.atk, 0);
+        if (age < sk.dur * 0.7 && Math.random() < dt * 0.25)
+          this.smoke.emit(x - ux * size * 0.5, y + size * 0.1, z - uz * size * 0.5, 0, size, 0, size * 0.8, 1.2, 1.5, 0.35, 0.32, 0.28); // 履帯の土埃
+        if (age < sk.dur && since > 0.9 + hash(k + si) * 0.6) {
+          sk.shotT[k] = t;
+          const mx = x + ux * size * 0.7,
+            mz = z + uz * size * 0.7,
+            my = y + size * 0.35;
+          for (let q = 0; q < 6; q++)
+            this.fire.emit(mx, my, mz, ux * size * (6 + q * 3), size * Math.random() * 2, uz * size * (6 + q * 3), size * (0.9 - q * 0.1), 0.12, 1, 1, 0.85, 0.5, 1, 0.35, 0.05);
+          for (let q = 0; q < 4; q++)
+            this.smoke.emit(mx, my, mz, ux * size * 3 + (Math.random() - 0.5) * size * 2, size * 1.5, uz * size * 3 + (Math.random() - 0.5) * size * 2, size * 1.2, 1.4, 2, 0.5, 0.48, 0.45);
+          const j = Math.floor(Math.random() * sk.nD);
+          const [tx, tz] = pos(-1, sk.nD, j, size * 2);
+          fireAt(mx, mz, my, tx, tz, false);
+          this.queue.push({ at: t + 0.18, run: () => this.explode(tx, tz, 0.35) });
+          this.onSound("cannon");
+        }
+      }
+    }
   }
 
   private fireShell(
@@ -3504,6 +3679,7 @@ export class War3D {
     const start = performance.now();
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = (this.time.value += dt);
+    this.frameDt = dt;
 
     if (this.fly) {
       const k = 1 - Math.exp(-dt * 3.2);
@@ -3768,6 +3944,7 @@ export class War3D {
           );
       }
     }
+    this.animateSkirmishes(t, this.frameDt);
     this.soldiers.end();
     this.tanks.end();
     this.ships.end();

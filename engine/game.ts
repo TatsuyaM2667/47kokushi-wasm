@@ -1158,10 +1158,11 @@ function resolveBattles(): string {
     let to = town(o.to);
     let f = faction(o.owner);
     let defFaction = faction(to.owner);
-    if (from.owner != o.owner || to.owner == o.owner || f.alive == 0) continue;
-    let sent = clampI(o.troops, 0, from.troops);
-    from.troops -= sent;
-    if (sent <= 0) continue;
+    // 兵は命令を出した時点で町から出ている（ここで二重に引かない）
+    let sent = o.troops;
+    if (f.alive == 0 || sent <= 0) continue;
+    if (to.owner == o.owner) { to.troops += sent; continue; } // 先に別の隊が取っていたら合流
+    if (from.owner != o.owner) continue;
     let need = <f64>sent / 400.0;
     let eratio = need <= 0 ? 1.0 : clamp(<f64>f.equip / need, 0.0, 1.0);
     if (f.equip >= <i32>need) f.equip -= <i32>need;
@@ -1169,7 +1170,7 @@ function resolveBattles(): string {
     let airSpent = clampI(<i32>(<f64>sent / 600.0), 0, f.air);
     f.air -= airSpent;
     let atk = <f64>sent * moraleFactor(f.morale) * (1.0 + <f64>brandLevel(f.id, 5) * 0.01)
-      * (f.momentum == 1 ? 1.1 : 1.0) * terrainPenalty(from.pref, to.pref, season())
+      * (f.momentum == 1 ? 1.1 : 1.0) * terrainPenalty(o.from, o.to, season())
       * seaMod(f, o.sea == 2 ? 3 : o.sea == 1 ? 2 : 1) * (0.6 + 0.4 * eratio) * airFactor(f, sent) * attackMod(f)
       * (from.supplyCut == 1 ? 0.8 : 1.0)
       * (0.92 + rndF() * 0.16);

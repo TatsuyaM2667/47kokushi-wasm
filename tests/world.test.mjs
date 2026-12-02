@@ -100,3 +100,23 @@ test("約束：同盟の相手には攻め込めず理由が出る。破棄す�
   assert.ok(broken.self.support < s.self.support, "支持が下がる");
   assert.match(broken.news[0].text, /鋼鉄|同盟/);
 });
+
+test("全軍で出陣しても兵が二重に引かれず、表示した勝率どおりに勝てる", async () => {
+  const { call } = await engine("1939");
+  let shown = 0, wins = 0, n = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = call("boot", seed, 1 + (seed % 20), 1, 3);
+    const me = s.player;
+    let best = null;
+    for (const t of s.towns) if (t.o === me) for (const u of s.towns) if (u.o !== me) {
+      const o = call("odds", t.id, u.id, t.tr);
+      if (o.ok && Number(o.odds) >= 70 && (!best || Number(o.odds) > best[3])) best = [t.id, u.id, t.tr, Number(o.odds)];
+    }
+    if (!best) continue;
+    call("cmd", 8, best[0], best[1], best[2]);
+    n++; shown += best[3];
+    if (call("nextMonth").towns[best[1]].o === me) wins++;
+  }
+  assert.ok(n >= 20, `試行 ${n}`);
+  assert.ok(Math.abs(wins / n * 100 - shown / n) < 15, `表示 ${(shown / n).toFixed(0)}% 実際 ${(wins / n * 100).toFixed(0)}%`);
+});
