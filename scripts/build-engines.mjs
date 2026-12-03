@@ -17,10 +17,10 @@ const SCENARIOS = {
     words: { capital: "首都", election: "諸侯会議" },
   }])),
   // 日本の歴史（scripts/build-japan-history.mjs が作るデータ。町＝市区町村、勢力＝大名・武家）
-  genpei: { file: "japan-genpei", cities: null, start: [1180, 10], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 武家の棟梁として日本をひとつにまとめた。",
-    words: { capital: "本拠", election: "評定", town: "郷" }, regionNames: "japan" },
+  genpei: { file: "japan-genpei", cities: null, start: [1180, 8], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 武家の棟梁として日本をひとつにまとめた。",
+    words: { capital: "本拠", election: "評定", town: "郷" }, regionNames: "japan", passive: ["ezo", "ryukyu"] },
   sengoku: { file: "japan-sengoku", cities: null, start: [1560, 5], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 戦国の世を終わらせた。",
-    words: { capital: "居城", election: "評定", town: "郷" }, regionNames: "japan" },
+    words: { capital: "居城", election: "評定", town: "郷" }, regionNames: "japan", passive: ["ezo", "ryukyu"] },
 };
 // 日本の地方（scripts/kuni.mjs の KUNI_REGION と同じ順）
 const JAPAN_REGIONS = ["", "畿内", "東海", "関東", "東山", "奥羽", "北陸", "山陰", "山陽", "南海", "西海", "蝦夷", "琉球"];
@@ -127,9 +127,11 @@ function build(id, cfg) {
   for (const [a, b] of seaEdges) ports[a] = ports[b] = 1;
   const capital = countries.map((c, i) => {
     const own = byCountry.get(c.id) ?? [];
+    // 領地の無い勢力（あとで史実の出来事で挙兵する家）は、挙兵の地を首都にしておく
+    if (!own.length) return c.capProvince ?? 0;
     return own.includes(c.capProvince) ? c.capProvince : own.sort((a, b) => pop[b] - pop[a])[0] ?? 0;
   });
-  for (const c of capital) pop[c] += 15;
+  capital.forEach((c, i) => { if (byCountry.get(countries[i].id)?.length) pop[c] += 15; });
   const factionPop = countries.map(() => 0);
   provinces.forEach((_, i) => (factionPop[owner[i] - 1] += pop[i]));
   const regions = countries.map((c, i) => c.region ?? regionOf(pos[capital[i]] ?? c.capital));
@@ -196,6 +198,8 @@ export const WIN_TEXT: string = ${q(cfg.win)};
 export const PICKED_TEXT: string = ${q(cfg.regionNames === "japan" ? "家を選んだ。月を進めて天下を目指そう。" : "国を選んだ。月を進めて覇権を目指そう。")};
 export const INITIAL_OWNER: i32[] = ${arr(owner)};
 export const INITIAL_IDEOLOGY: i32[] = ${arr(ideology)};
+export const INTRIGUE: bool = ${cfg.regionNames === "japan"};
+export const PASSIVE: i32[] = ${arr((cfg.passive ?? []).map((id) => fid.get(id)))};
 export function seedRelations(rel: (a: i32, b: i32, d: i32) => void, treaty: (a: i32, b: i32, bit: i32, months: i32) => void): void {
 ${rels.join("\n")}
 }

@@ -277,3 +277,7 @@ export function seedRelations(rel: (a: i32, b: i32, d: i32) => void, treaty: (a:
 }
 /** 勢力ごとの開始時の体制（0民主 1君主 2ファシズム 3共産）。空なら気質から決め、プレイヤーは民主主義 */
 export const INITIAL_IDEOLOGY: i32[] = [];
+/** 裏切り・結託（源平・戦国だけ） */
+export const INTRIGUE = false;
+/** 自分からは攻め込まない勢力 */
+export const PASSIVE: i32[] = [];

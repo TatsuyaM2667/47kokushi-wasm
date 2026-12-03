@@ -137,7 +137,7 @@ test("続きから：画面データを作らない再生でも、普通に遊�
 });
 
 test("源平合戦・戦国時代：当時の勢力で始まり、史実の同盟が結ばれ、2年進めても壊れない", async () => {
-  for (const [scen, player, ally, enemy] of [["genpei", "yoritomo", "kai-genji", "taira"], ["sengoku", "takeda", "hojo", "nagao"]]) {
+  for (const [scen, player, ally, enemy] of [["genpei", "yoritomo", "hojo", "oba"], ["sengoku", "takeda", "hojo", "nagao"]]) {
     const d = await data(`japan-${scen}`);
     const { call } = await engine(scen);
     const me = fid(d, player);
@@ -161,4 +161,20 @@ test("源平合戦・戦国時代：当時の勢力で始まり、史実の同�
   assert.ok(s.treaty[takeda * n + imagawa] & 1);
   s = call("event", 5, takeda, imagawa, 0);
   assert.equal(s.treaty[takeda * n + imagawa] & 1, 0);
+});
+
+test("源平：眠っていた家が町を得て挙兵し（kind 7）、陣営に加わる（kind 9）", async () => {
+  const d = await data("japan-genpei");
+  const { call } = await engine("genpei");
+  const yoritomo = fid(d, "yoritomo"), yoshitsune = fid(d, "yoshitsune"), hojo = fid(d, "hojo"), kazusa = fid(d, "kazusa");
+  let s = call("boot", 2, yoritomo, 1, 3);
+  const n = s.factions.length + 1;
+  assert.equal(s.factions[yoshitsune - 1].alive, 0, "義経は最初はいない");
+  const kyoto = d.provinces.findIndex((p) => p.nameJa === "山城・京都市");
+  s = call("event", 7, yoshitsune, 0, kyoto);
+  assert.equal(s.towns[kyoto].o, yoshitsune);
+  assert.equal(s.factions[yoshitsune - 1].alive, 1, "挙兵で生き返る");
+  s = call("event", 9, kazusa, yoritomo, 0);
+  assert.ok(s.treaty[kazusa * n + yoritomo] & 1, "鎌倉殿と同盟");
+  assert.ok(s.treaty[kazusa * n + hojo] & 1, "鎌倉殿の味方とも同盟");
 });

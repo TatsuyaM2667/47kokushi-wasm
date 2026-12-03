@@ -2,14 +2,28 @@
 // 当事国（actor）がプレイヤーで choice があるときは、実行するか見送るかを選べる。
 // 効果はエンジンの event 呼び出しになり、セーブの再生にも記録される。侵攻・併合は国境が接しているときだけ。
 import type { WorldScenario } from "./scenarios";
+import { GENPEI_EVENTS } from "./history-genpei";
 
-export type HistoryEffect =
+export type HistoryEffect = (
   | { type: "attack"; target: string; ratio: number }
-  | { type: "annex"; target: string }
+  /** 併合。anywhere は国境が無くても（粛清・所領没収など） */
+  | { type: "annex"; target: string; anywhere?: boolean }
   | { type: "stability"; target: string; delta: number }
   | { type: "ally"; target: string }
   /** 同盟・約束を破る（攻め込みはしない） */
-  | { type: "break"; target: string };
+  | { type: "break"; target: string }
+  /** 寝返り：今の同盟をすべて解き、target の陣営に加わる（target が無ければ離れるだけ） */
+  | { type: "defect"; target?: string }
+  /** target の陣営に加わる（target とその同盟相手すべてと結ぶ） */
+  | { type: "join"; target: string }
+  /** 町を渡す（挙兵・恩賞）。town は「国・市区町村」。滅んだ・まだ現れていない家はここで蘇る */
+  | { type: "town"; town: string }
+  /** 本拠を移す */
+  | { type: "capital"; town: string }
+) & {
+  /** この効果だけ別の家が行う（無ければイベントの当事者） */
+  from?: string;
+};
 
 export interface HistoryEvent {
   id: string;
@@ -20,12 +34,13 @@ export interface HistoryEvent {
   text: string;
   /** プレイヤーが当事国のときの選択肢（無ければ自動で起きる） */
   choice?: string;
+  /** 当事者がまだ現れていない（滅んでいる）ときにも起きる（挙兵） */
+  rise?: boolean;
   effects: HistoryEffect[];
 }
 
 const BOTH: WorldScenario[] = ["1939", "world1939"];
 const WORLD: WorldScenario[] = ["world1939"];
-const GENPEI: WorldScenario[] = ["genpei"];
 const SENGOKU: WorldScenario[] = ["sengoku"];
 
 export const HISTORY_EVENTS: HistoryEvent[] = [
@@ -205,109 +220,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     text: "「屈辱の日」。ルーズベルト大統領の演説の後、アメリカ合衆国は日本に宣戦した。",
     effects: [{ type: "stability", target: "G2", delta: 15 }],
   },
-  // ---------- 源平合戦（治承・寿永の乱） ----------
-  {
-    id: "genpei-fujikawa", date: [1180, 10], scenarios: GENPEI, actor: "kai-genji", choice: "駿河へ攻め入る",
-    title: "富士川の戦い",
-    text: "甲斐源氏の武田信義が駿河の目代を討ち、平維盛の追討軍と富士川で向かい合った。夜、水鳥の羽音に驚いた平家の軍勢は戦わずに退いたという。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.6 }, { type: "stability", target: "taira", delta: -8 }],
-  },
-  {
-    id: "genpei-kanasa", date: [1180, 11], scenarios: GENPEI, actor: "yoritomo", choice: "常陸の佐竹を討つ",
-    title: "金砂城の戦い",
-    text: "富士川から引き返した頼朝は、平家方の佐竹秀義を常陸の金砂城に攻めた。坂東の足元を固めてから西へ向かうという判断だった。",
-    effects: [{ type: "attack", target: "satake", ratio: 0.5 }],
-  },
-  {
-    id: "genpei-nanto", date: [1180, 12], scenarios: GENPEI, actor: "taira", choice: "南都を攻める",
-    title: "南都焼討",
-    text: "平重衡が反平家の拠点となった興福寺・東大寺を攻め、大仏殿まで焼け落ちた。平家への恨みは寺社と公家に深く残った。",
-    effects: [{ type: "attack", target: "kofukuji", ratio: 0.7 }, { type: "stability", target: "taira", delta: -5 }],
-  },
-  {
-    id: "genpei-kiyomori", date: [1181, 3], scenarios: GENPEI, actor: "taira",
-    title: "平清盛の死",
-    text: "閏2月4日、平清盛が熱病で没した。「頼朝の首を我が墓前に供えよ」と遺言したと伝わる。平家は大黒柱を失った。",
-    effects: [{ type: "stability", target: "taira", delta: -15 }],
-  },
-  {
-    id: "genpei-yokotagawara", date: [1181, 6], scenarios: GENPEI, actor: "yoshinaka", choice: "越後の城氏を討つ",
-    title: "横田河原の戦い",
-    text: "越後の城長茂が大軍で信濃へ攻め込んだが、木曾義仲は千曲川の横田河原でこれを破った。義仲は北陸へ勢力を伸ばしていく。",
-    effects: [{ type: "attack", target: "jo", ratio: 0.6 }],
-  },
-  {
-    id: "genpei-famine", date: [1181, 9], scenarios: GENPEI, actor: "taira",
-    title: "養和の飢饉",
-    text: "日照りと長雨で西国は大飢饉となった。都には餓死者があふれ、西国を地盤とする平家は兵糧の調達に苦しんだ。",
-    effects: [{ type: "stability", target: "taira", delta: -8 }],
-  },
-  {
-    id: "genpei-wabo", date: [1183, 3], scenarios: GENPEI, actor: "yoritomo", choice: "義仲と和睦する（義高を人質に）",
-    title: "頼朝と義仲の和睦",
-    text: "対立しかけた頼朝と義仲は、義仲の嫡男・義高を頼朝の娘・大姫の婿として鎌倉へ送ることで和睦した。",
-    effects: [{ type: "ally", target: "yoshinaka" }],
-  },
-  {
-    id: "genpei-kurikara", date: [1183, 5], scenarios: GENPEI, actor: "yoshinaka", choice: "倶利伽羅峠で夜襲をかける",
-    title: "倶利伽羅峠の戦い",
-    text: "平維盛の十万ともいう北陸追討軍を、義仲は砺波山の倶利伽羅峠で夜襲し、谷へ追い落とした。平家の主力はここで崩れた。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.8 }, { type: "stability", target: "taira", delta: -12 }],
-  },
-  {
-    id: "genpei-miyakoochi", date: [1183, 7], scenarios: GENPEI, actor: "yoshinaka", choice: "都へ攻め上る",
-    title: "平家の都落ちと義仲の入京",
-    text: "平家は安徳天皇と三種の神器を奉じて西国へ落ちた。後白河法皇は比叡山に逃れて平家と別れ、義仲が都に入った。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.7 }, { type: "stability", target: "taira", delta: -10 }],
-  },
-  {
-    id: "genpei-juei-senji", date: [1183, 10], scenarios: GENPEI, actor: "yoritomo",
-    title: "寿永二年十月宣旨",
-    text: "後白河法皇は宣旨を下し、東海・東山道の支配を頼朝に認めた。都で乱暴を働く義仲を見限り、院は頼朝を頼みとした。",
-    effects: [{ type: "stability", target: "yoritomo", delta: 12 }, { type: "stability", target: "yoshinaka", delta: -10 }],
-  },
-  {
-    id: "genpei-ujigawa", date: [1184, 1], scenarios: GENPEI, actor: "yoritomo", choice: "義仲追討の院宣を受け、範頼・義経を差し向ける",
-    title: "義仲追討の院宣と宇治川の戦い",
-    text: "法住寺合戦で院を襲った義仲に対し、法皇は追討の院宣を下した。源範頼・義経の軍は宇治川を押し渡り、義仲は粟津で討たれた。",
-    effects: [{ type: "break", target: "yoshinaka" }, { type: "attack", target: "yoshinaka", ratio: 0.85 }, { type: "stability", target: "yoshinaka", delta: -25 }],
-  },
-  {
-    id: "genpei-ichinotani", date: [1184, 2], scenarios: GENPEI, actor: "yoritomo", choice: "平家追討の院宣を受けて福原を攻める",
-    title: "一ノ谷の戦い",
-    text: "平家追討の院宣を得た範頼・義経は摂津の一ノ谷を攻めた。義経は鵯越から背後を突き、平家は海へ逃れた。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.7 }, { type: "stability", target: "taira", delta: -8 }],
-  },
-  {
-    id: "genpei-yashima", date: [1185, 2], scenarios: GENPEI, actor: "yoritomo", choice: "嵐を突いて四国へ渡る",
-    title: "屋島の戦い",
-    text: "義経はわずかな船で嵐の中を阿波へ渡り、讃岐の屋島の平家の本陣を背後から襲った。那須与一の扇の的の逸話が残る。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.7 }],
-  },
-  {
-    id: "genpei-dannoura", date: [1185, 3], scenarios: GENPEI, actor: "yoritomo", choice: "壇ノ浦で決戦する",
-    title: "壇ノ浦の戦い",
-    text: "関門海峡の壇ノ浦で源平最後の海戦が行われた。潮の流れが変わると平家は敗れ、安徳天皇は二位尼に抱かれて入水した。",
-    effects: [{ type: "attack", target: "taira", ratio: 0.9 }, { type: "stability", target: "taira", delta: -30 }],
-  },
-  {
-    id: "genpei-shugo-jito", date: [1185, 11], scenarios: GENPEI, actor: "yoritomo",
-    title: "義経追討の院宣と文治の勅許",
-    text: "法皇は一度は義経に頼朝追討の院宣を与えたが、北条時政の上洛で一転、義経追討の院宣を下し、守護・地頭の設置を頼朝に許した。武家政権の礎となる。",
-    effects: [{ type: "stability", target: "yoritomo", delta: 15 }],
-  },
-  {
-    id: "genpei-oshu", date: [1189, 7], scenarios: GENPEI, actor: "yoritomo", choice: "奥州へ出陣する",
-    title: "奥州合戦",
-    text: "藤原泰衡は頼朝の圧力に屈して義経を討ったが、頼朝は匿った罪を問うて自ら大軍を率いて奥州へ攻め入った。平泉の栄華は終わる。",
-    effects: [{ type: "attack", target: "oshu", ratio: 0.85 }, { type: "stability", target: "oshu", delta: -20 }],
-  },
-  {
-    id: "genpei-shogun", date: [1192, 7], scenarios: GENPEI, actor: "yoritomo",
-    title: "征夷大将軍",
-    text: "後白河法皇の崩御の後、頼朝は征夷大将軍に任じられた。鎌倉に武家の政権が開かれた。",
-    effects: [{ type: "stability", target: "yoritomo", delta: 15 }],
-  },
+  ...GENPEI_EVENTS,
   // ---------- 戦国時代 ----------
   {
     id: "sengoku-okehazama", date: [1560, 5], scenarios: SENGOKU, actor: "oda", choice: "桶狭間の今川本陣を急襲する",
@@ -437,7 +350,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
   },
 ];
 
-/** エンジンの event 呼び出し（kind 1=侵攻 2=併合 3=士気 4=同盟 5=約束の破棄） */
+/** エンジンの event 呼び出し（kind 1=侵攻 2=併合 3=士気 4=同盟 5=約束の破棄 6=本拠を移す 7=町を渡す・挙兵 8=寝返り 9=陣営に加わる） */
 export interface EventCall {
   kind: number;
   actor: number;
@@ -450,16 +363,34 @@ export function dueEvents(scenario: string, year: number, month: number): Histor
   return HISTORY_EVENTS.filter((e) => e.scenarios.includes(scenario as WorldScenario) && e.date[0] === year && e.date[1] === month);
 }
 
-/** イベントの効果をエンジンへの呼び出しに直す。faction は国 id → 勢力番号（無ければ 0） */
-export function eventCalls(event: HistoryEvent, faction: (id: string) => number): EventCall[] {
-  const actor = faction(event.actor);
-  if (!actor) return [];
+/**
+ * イベントの効果をエンジンへの呼び出しに直す。
+ * faction は家 id → 勢力番号（滅んでいれば 0）、any は滅んでいても番号を返す、town は「国・市区町村」→ 町番号（無ければ -1）
+ */
+export function eventCalls(event: HistoryEvent, faction: (id: string) => number, any: (id: string) => number = faction, town: (name: string) => number = () => -1): EventCall[] {
   return event.effects.flatMap((e): EventCall[] => {
+    const who = e.from ?? event.actor;
+    // 町を渡す・挙兵は、滅んだ家（まだ現れていない家）にもできる
+    if (e.type === "town") {
+      const actor = any(who), t = town(e.town);
+      return actor && t >= 0 ? [{ kind: 7, actor, target: 0, value: t }] : [];
+    }
+    const actor = event.rise ? any(who) : faction(who);
+    if (!actor) return [];
+    if (e.type === "capital") {
+      const t = town(e.town);
+      return t >= 0 ? [{ kind: 6, actor, target: 0, value: t }] : [];
+    }
+    if (e.type === "defect") {
+      const target = e.target ? faction(e.target) : 0;
+      return [{ kind: 8, actor, target: 0, value: 0 }, ...(target ? [{ kind: 9, actor, target, value: 0 }] : [])];
+    }
     const target = faction(e.target);
     if (!target) return [];
     if (e.type === "attack") return [{ kind: 1, actor, target, value: Math.round(e.ratio * 100) }];
-    if (e.type === "annex") return [{ kind: 2, actor, target, value: 0 }];
+    if (e.type === "annex") return [{ kind: 2, actor, target, value: e.anywhere ? 1 : 0 }];
     if (e.type === "ally") return [{ kind: 4, actor, target, value: 0 }];
+    if (e.type === "join") return [{ kind: 9, actor, target, value: 0 }];
     if (e.type === "break") return [{ kind: 5, actor, target, value: 0 }];
     return [{ kind: 3, actor: target, target: 0, value: e.delta }];
   });

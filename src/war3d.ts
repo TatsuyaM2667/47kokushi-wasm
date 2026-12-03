@@ -12,6 +12,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { colorOf, setPlayer, type TileMode } from "./map";
+import { eraSiteState, type EraSite, type EraSiteKind } from "./era-sites";
 
 // ---------- 座標 ----------
 // shortcut: 投影はモジュール共通（War3D は常に1つだけ）。複数の地図を同時に出すならインスタンスへ移す
@@ -112,6 +113,8 @@ export interface MapSnapshot {
     sea: number;
   }[];
   self: { air: number };
+  year?: number;
+  month?: number;
 }
 
 /** 戦域（日本・欧州1939・欧州現代） */
@@ -132,6 +135,8 @@ export interface Theater {
   cities?: string;
   /** 中世・近世：飛行機・戦車・旅客機を出さない */
   medieval?: boolean;
+  /** 中世・近世の町並み（machiya=日本の町家、europe=漆喰と赤瓦の家）。無ければ近代のビル */
+  townStyle?: "machiya" | "europe";
 }
 
 function polysOf(geometry: Geo | null): Poly[] {
@@ -700,6 +705,230 @@ const LANDMARKS: [
   ["札幌時計台", 141.3536, 43.0626, clocktowerGeometry, 0.8],
 ];
 
+
+// ---------- 源平・戦国の社寺・城・館・町家（src/era-sites.ts の種類と同じ名前） ----------
+const VERMILION = 0xc8341f;
+const BARK = 0x5b3f2c; // 檜皮葺
+const WOOD = 0x6b4a2e;
+const PLASTER = 0xf2efe6;
+const EARTH = 0x8a7454;
+const STONE = 0x8b8577;
+const WATER = 0x3f5f6f;
+
+/** 切妻屋根（棟が x 方向）。2枚の板を傾けて作る */
+function gable(len: number, depth: number, rise: number, y: number, color: number, z = 0): THREE.BufferGeometry[] {
+  const half = depth / 2;
+  const slope = Math.hypot(half, rise);
+  const ang = Math.atan2(rise, half);
+  return [
+    part(box(len, 0.025, slope + 0.04), [0, y + rise / 2, z + half / 2], color, 0, 0, [ang, 0, 0]),
+    part(box(len, 0.025, slope + 0.04), [0, y + rise / 2, z - half / 2], color, 0, 0, [-ang, 0, 0]),
+  ];
+}
+
+function shrineGeometry(): THREE.BufferGeometry {
+  return merged([
+    toriiGeometry().translate(0, 0, 0.62),
+    part(box(0.7, 0.05, 0.6), [0, 0.025, -0.05], STONE, 0),
+    part(box(0.44, 0.22, 0.34), [0, 0.16, -0.08], PLASTER, 0),
+    ...[-0.2, 0.2].map((x) => part(cyl(0.02, 0.02, 0.22, 6), [x, 0.16, 0.1], VERMILION, 0)),
+    ...gable(0.6, 0.48, 0.16, 0.27, BARK, -0.08),
+    part(box(0.03, 0.08, 0.03), [0.2, 0.47, -0.08], 0xd4a017, 0, 0, [0, 0, 0.5]),
+    part(box(0.03, 0.08, 0.03), [-0.2, 0.47, -0.08], 0xd4a017, 0, 0, [0, 0, -0.5]),
+  ]);
+}
+
+/** 出雲大社：高い九本柱の上の本殿と、長い引橋（階段） */
+function taishaGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const x of [-0.16, 0, 0.16]) for (const z of [-0.16, 0, 0.16]) parts.push(part(cyl(0.03, 0.035, 1.2, 8), [x, 0.6, z], WOOD, 0));
+  parts.push(
+    part(box(0.46, 0.04, 0.46), [0, 1.2, 0], WOOD, 0),
+    part(box(0.36, 0.24, 0.36), [0, 1.34, 0], PLASTER, 0),
+    ...gable(0.5, 0.5, 0.22, 1.46, BARK),
+    part(box(0.12, 0.02, 1.5), [0, 0.6, 0.85], WOOD, 0, 0, [-0.68, 0, 0]),
+  );
+  return merged(parts);
+}
+
+/** 厳島：海に立つ朱の大鳥居と、回廊でつながる社殿 */
+function itsukushimaGeometry(): THREE.BufferGeometry {
+  return merged([
+    toriiGeometry().scale(1.4, 1.4, 1.4).translate(0, 0, 1.0),
+    part(box(1.2, 0.04, 0.14), [0, 0.06, 0.1], VERMILION, 0),
+    part(box(0.14, 0.04, 0.7), [-0.55, 0.06, -0.2], VERMILION, 0),
+    part(box(0.14, 0.04, 0.7), [0.55, 0.06, -0.2], VERMILION, 0),
+    part(box(0.5, 0.2, 0.3), [0, 0.18, -0.35], PLASTER, 0),
+    ...gable(0.7, 0.44, 0.16, 0.28, BARK, -0.35),
+  ]);
+}
+
+function templeGeometry(): THREE.BufferGeometry {
+  return merged([
+    hallGeometry(false),
+    part(box(0.34, 0.16, 0.14), [0, 0.08, 0.62], WOOD, 0),
+    part(roof(0.3, 0.12), [0, 0.22, 0.62], ROOF, 0),
+  ]);
+}
+
+function daibutsudenGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(1.3, 0.08, 1.0), [0, 0.04, 0], STONE, 0),
+    part(box(1.1, 0.42, 0.8), [0, 0.29, 0], WOOD, 0),
+    part(roof(0.95, 0.2), [0, 0.6, 0], ROOF, 0),
+    part(box(0.78, 0.22, 0.56), [0, 0.76, 0], WOOD, 0),
+    part(roof(0.72, 0.32), [0, 1.03, 0], ROOF, 0),
+    part(box(0.05, 0.08, 0.05), [0.12, 1.2, 0], 0xd4a017, 0),
+    part(box(0.05, 0.08, 0.05), [-0.12, 1.2, 0], 0xd4a017, 0),
+  ]);
+}
+
+/** 露座の大仏（青銅） */
+function daibutsuGeometry(): THREE.BufferGeometry {
+  const bronze = 0x5f7a66;
+  return merged([
+    part(cyl(0.34, 0.38, 0.12, 12), [0, 0.06, 0], STONE, 0),
+    part(cyl(0.2, 0.32, 0.4, 12), [0, 0.32, 0], bronze, 0),
+    part(new THREE.SphereGeometry(0.13, 12, 8), [0, 0.62, 0], bronze, 0),
+    part(new THREE.SphereGeometry(0.06, 8, 6), [0, 0.74, 0], bronze, 0),
+    part(box(0.5, 0.1, 0.24), [0, 0.18, 0.08], bronze, 0),
+  ]);
+}
+
+/** 鳳凰堂：中堂と左右の翼廊、前の池 */
+function hoodoGeometry(): THREE.BufferGeometry {
+  const red = 0xb8442a;
+  return merged([
+    part(box(1.6, 0.01, 1.0), [0, 0.005, 0.2], WATER, 0),
+    part(box(0.38, 0.24, 0.3), [0, 0.14, 0], red, 0),
+    part(roof(0.38, 0.2), [0, 0.36, 0], ROOF, 0),
+    ...[-1, 1].flatMap((sx) => [
+      part(box(0.42, 0.12, 0.1), [sx * 0.38, 0.1, 0], red, 0),
+      part(box(0.46, 0.02, 0.14), [sx * 0.38, 0.17, 0], ROOF, 0),
+      part(box(0.12, 0.22, 0.12), [sx * 0.62, 0.13, 0], red, 0),
+      part(roof(0.12, 0.1), [sx * 0.62, 0.29, 0], ROOF, 0),
+    ]),
+    part(box(0.04, 0.06, 0.02), [0.09, 0.47, 0], 0xd4a017, 0),
+    part(box(0.04, 0.06, 0.02), [-0.09, 0.47, 0], 0xd4a017, 0),
+  ]);
+}
+
+function sanjusangendoGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(1.9, 0.05, 0.45), [0, 0.025, 0], STONE, 0),
+    part(box(1.8, 0.2, 0.32), [0, 0.15, 0], 0x9a3b2a, 0),
+    ...gable(1.9, 0.46, 0.14, 0.25, ROOF),
+  ]);
+}
+
+/** 武家の館：堀と土塁で囲み、主屋・門・櫓 */
+function yakataGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [x, z, w, d] of [[0, 0.62, 1.34, 0.1], [0, -0.62, 1.34, 0.1], [0.62, 0, 0.1, 1.34], [-0.62, 0, 0.1, 1.34]] as const) {
+    parts.push(part(box(w + 0.16, 0.01, d + 0.16), [x * 1.12, 0.005, z * 1.12], WATER, 0));
+    parts.push(part(box(w, 0.1, d), [x, 0.05, z], EARTH, 0));
+  }
+  parts.push(
+    part(box(0.56, 0.18, 0.36), [0, 0.09, -0.12], 0x7a5a3a, 0),
+    ...gable(0.66, 0.5, 0.16, 0.18, BARK, -0.12),
+    part(box(0.26, 0.12, 0.2), [0.3, 0.06, 0.25], 0x7a5a3a, 0),
+    ...gable(0.32, 0.28, 0.1, 0.12, BARK, 0.25).map((g) => g.translate(0.3, 0, 0)),
+    part(box(0.22, 0.14, 0.12), [0, 0.07, 0.62], WOOD, 0),
+    part(roof(0.2, 0.1), [0, 0.19, 0.62], BARK, 0),
+  );
+  for (const [x, z] of [[-0.55, -0.55]]) {
+    for (const dx of [-0.05, 0.05]) for (const dz of [-0.05, 0.05]) parts.push(part(box(0.015, 0.3, 0.015), [x + dx, 0.15, z + dz], WOOD, 0));
+    parts.push(part(box(0.15, 0.04, 0.15), [x, 0.3, z], WOOD, 0), part(roof(0.13, 0.1), [x, 0.37, z], BARK, 0));
+  }
+  return merged(parts);
+}
+
+/** 寝殿造：白砂の庭、寝殿と対屋、渡殿、池 */
+function goshoGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(1.4, 0.01, 1.1), [0, 0.005, 0], 0xd9d3c4, 0),
+    part(box(0.9, 0.012, 0.36), [0, 0.008, 0.36], WATER, 0),
+    part(box(0.62, 0.16, 0.34), [0, 0.09, -0.22], 0x8a5a3a, 0),
+    ...gable(0.72, 0.48, 0.16, 0.17, BARK, -0.22),
+    ...[-1, 1].flatMap((sx) => [
+      part(box(0.3, 0.13, 0.24), [sx * 0.56, 0.075, -0.12], 0x8a5a3a, 0),
+      ...gable(0.36, 0.34, 0.11, 0.14, BARK, -0.12).map((g) => g.translate(sx * 0.56, 0, 0)),
+      part(box(0.18, 0.04, 0.06), [sx * 0.37, 0.06, -0.16], WOOD, 0),
+    ]),
+  ]);
+}
+
+/** 山城：削った山に柵と櫓 */
+function yamajiroGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [
+    part(new THREE.ConeGeometry(0.85, 0.5, 9), [0, 0.25, 0], 0x5d6b3a, 0),
+    part(cyl(0.34, 0.4, 0.06, 9), [0, 0.47, 0], EARTH, 0),
+    part(box(0.26, 0.16, 0.22), [0, 0.58, 0], WOOD, 0),
+    part(roof(0.24, 0.12), [0, 0.72, 0], BARK, 0),
+    part(box(0.14, 0.1, 0.14), [0.22, 0.55, 0.16], WOOD, 0),
+    part(roof(0.13, 0.08), [0.22, 0.64, 0.16], BARK, 0),
+  ];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    parts.push(part(box(0.02, 0.08, 0.02), [Math.cos(a) * 0.36, 0.53, Math.sin(a) * 0.36], WOOD, 0));
+  }
+  return merged(parts);
+}
+
+/** 南蛮寺：三階建ての和風の会堂に十字架 */
+function nanbanjiGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(0.44, 0.18, 0.36), [0, 0.09, 0], PLASTER, 0),
+    part(roof(0.4, 0.1), [0, 0.23, 0], ROOF, 0),
+    part(box(0.32, 0.14, 0.26), [0, 0.33, 0], PLASTER, 0),
+    part(roof(0.3, 0.09), [0, 0.45, 0], ROOF, 0),
+    part(box(0.2, 0.11, 0.16), [0, 0.53, 0], PLASTER, 0),
+    part(roof(0.19, 0.08), [0, 0.63, 0], ROOF, 0),
+    part(box(0.015, 0.16, 0.015), [0, 0.74, 0], 0xd4a017, 0),
+    part(box(0.08, 0.015, 0.015), [0, 0.77, 0], 0xd4a017, 0),
+  ]);
+}
+
+function shuriGeometry(): THREE.BufferGeometry {
+  return merged([
+    part(box(1.3, 0.12, 1.0), [0, 0.06, 0], 0xb8a88a, 0),
+    part(box(0.8, 0.28, 0.44), [0, 0.26, -0.1], VERMILION, 0),
+    part(roof(0.7, 0.24), [0, 0.52, -0.1], 0xa8442a, 0),
+    part(box(0.24, 0.14, 0.12), [0, 0.19, 0.42], VERMILION, 0),
+    part(roof(0.22, 0.1), [0, 0.31, 0.42], 0xa8442a, 0),
+  ]);
+}
+
+const ERA_SHAPES: Record<EraSiteKind, () => THREE.BufferGeometry> = {
+  jinja: shrineGeometry,
+  taisha: taishaGeometry,
+  itsukushima: itsukushimaGeometry,
+  tera: templeGeometry,
+  pagoda: pagodaGeometry,
+  daibutsuden: daibutsudenGeometry,
+  daibutsu: daibutsuGeometry,
+  konjikido: () => hallGeometry(true),
+  hoodo: hoodoGeometry,
+  sanjusangendo: sanjusangendoGeometry,
+  yakata: yakataGeometry,
+  gosho: goshoGeometry,
+  yamajiro: yamajiroGeometry,
+  tenshu: () => castleGeometry(5),
+  nanbanji: nanbanjiGeometry,
+  shuri: shuriGeometry,
+};
+
+/** 町家（高さ1）。日本は板葺・土壁、欧州は漆喰と赤瓦。色の濃淡は兵と同じく instanceColor で付ける */
+function houseGeometry(style: "machiya" | "europe"): THREE.BufferGeometry {
+  const wall = style === "machiya" ? 0xb9a27c : 0xe8dcc0;
+  const roofColor = style === "machiya" ? 0x4a4038 : 0xa0472a;
+  return merged([
+    part(box(1, 0.55, 0.7), [0, 0.275, 0], wall, 0),
+    ...gable(1.08, 0.82, style === "machiya" ? 0.3 : 0.45, 0.55, roofColor),
+    ...(style === "machiya" ? [part(box(1.02, 0.08, 0.04), [0, 0.3, 0.37], 0x3a3028, 0)] : []),
+  ]);
+}
+
 /** ビルの外壁（窓の格子）と、夜に灯る窓の明かり */
 function windowTextures(): [THREE.CanvasTexture, THREE.CanvasTexture] {
   const make = (lit: boolean): THREE.CanvasTexture => {
@@ -771,6 +1000,8 @@ function unitMaterial(time: { value: number }): THREE.MeshStandardMaterial {
 class Units {
   readonly mesh: THREE.InstancedMesh;
   readonly walk: THREE.InstancedBufferAttribute;
+  /** 各インスタンスの持ち主（兵の旗指物の家紋を選ぶのに使う） */
+  readonly owners: Int32Array;
   count = 0;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -788,6 +1019,7 @@ class Units {
       new Float32Array(capacity),
       1,
     );
+    this.owners = new Int32Array(capacity);
     geometry.setAttribute("aWalk", this.walk);
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -829,9 +1061,11 @@ class Units {
     scale: number,
     color: string,
     walking: number,
+    owner = 0,
   ): number {
     if (this.count >= this.mesh.instanceMatrix.count) return -1;
     const i = this.count++;
+    this.owners[i] = owner;
     this.set(i, x, y, z, yaw, scale);
     this.mesh.setColorAt(i, this.c.set(color));
     this.walk.setX(i, walking);
@@ -1051,6 +1285,8 @@ interface Skirmish {
   won: boolean;
   atk: string;
   def: string;
+  atkOwner: number;
+  defOwner: number;
   nA: number;
   nD: number;
   tanks: number;
@@ -1162,6 +1398,18 @@ export class War3D {
   }[] = [];
   private readonly buildings: Units;
   private readonly flags: THREE.InstancedMesh;
+  /** 町家（中世・近世の町並み） */
+  private readonly houses: Record<"machiya" | "europe", Units>;
+  private townStyle: "machiya" | "europe" | null = null;
+  /** 源平・戦国の社寺・城（日付で ある・焼け跡・ない が変わる） */
+  private eraSites: { mesh: THREE.InstancedMesh; items: EraSite[] }[] = [];
+  /** 兵ひとりひとりの旗指物（竿と旗）。兵の行列に重ねて描く */
+  private readonly bannerPoles: THREE.InstancedMesh;
+  private readonly bannerFlags: THREE.InstancedMesh;
+  private readonly bannerCells = new THREE.InstancedBufferAttribute(new Float32Array(2400 * 2), 2);
+  /** 勢力ごとの旗指物：0=自分の家紋 1=源氏の白旗 2=平家の赤旗 */
+  private bannerSide: number[] = [];
+  private readonly bm = new THREE.Matrix4();
   private readonly poles: Units;
   private readonly bigFlag: THREE.Mesh;
   private readonly bigFlagCanvas = document.createElement("canvas");
@@ -1299,6 +1547,11 @@ export class War3D {
       buildingMaterial,
       9000,
     );
+    const houseMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    this.houses = {
+      machiya: new Units(houseGeometry("machiya"), houseMaterial, 9000),
+      europe: new Units(houseGeometry("europe"), houseMaterial, 9000),
+    };
     this.poles = new Units(
       buildingGeometry(),
       new THREE.MeshStandardMaterial({ color: 0x2c2a26 }),
@@ -1309,6 +1562,7 @@ export class War3D {
     this.atlasTexture.colorSpace = THREE.SRGBColorSpace;
     this.atlasTexture.anisotropy = 4;
     this.flags = this.makeFlags();
+    [this.bannerPoles, this.bannerFlags] = this.makeBanners();
     this.bigFlagCanvas.width = 256;
     this.bigFlagCanvas.height = 160;
     this.bigFlagTexture = new THREE.CanvasTexture(this.bigFlagCanvas);
@@ -1325,8 +1579,12 @@ export class War3D {
       this.cars.mesh,
       this.airliners.mesh,
       this.buildings.mesh,
+      this.houses.machiya.mesh,
+      this.houses.europe.mesh,
       this.poles.mesh,
       this.flags,
+      this.bannerPoles,
+      this.bannerFlags,
       this.bigFlag,
       this.arrows,
       this.fire.points,
@@ -1434,6 +1692,64 @@ export class War3D {
     return flags;
   }
 
+  /** 旗指物：背中の竿と横木、家紋の旗。形は兵の大きさ（高さ1）に合わせて作り、兵の行列をそのまま使う */
+  private makeBanners(): [THREE.InstancedMesh, THREE.InstancedMesh] {
+    const pole = merged([
+      part(box(0.022, 0.95, 0.022), [0, 1.02, -0.16], 0x3a2a1a, 0),
+      part(box(0.36, 0.018, 0.018), [0.17, 1.48, -0.16], 0x3a2a1a, 0),
+    ]);
+    const poles = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), 2400);
+    const cloth = new THREE.PlaneGeometry(0.34, 0.42, 6, 5).translate(0.181, 1.26, -0.16);
+    cloth.setAttribute("aCell", this.bannerCells);
+    const material = new THREE.MeshStandardMaterial({ map: this.atlasTexture, side: THREE.DoubleSide, roughness: 0.9 });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.time;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nattribute vec2 aCell;")
+        // 3:2 の旗の真ん中（家紋のところ）を縦長の旗に貼る
+        .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vec2(0.19 + uv.x * 0.62, uv.y) / ${ATLAS_GRID}.0 + aCell;`)
+        .replace(
+          "#include <begin_vertex>",
+          `vec3 transformed = vec3(position);
+           float d = position.x - 0.011;
+           float ph = instanceMatrix[3].x * 23.0 + instanceMatrix[3].z * 17.0;
+           transformed.z += sin(d * 14.0 - uTime * 7.0 + ph) * 0.05 * d / 0.34;`,
+        );
+    };
+    const flags = new THREE.InstancedMesh(cloth, material, 2400);
+    for (const m of [poles, flags]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      m.castShadow = true;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    }
+    return [poles, flags];
+  }
+
+  /** 兵の行列を旗指物に写す（中世・近世だけ） */
+  private syncBanners(): void {
+    const n = this.medieval && this.soldiers.mesh.visible ? this.soldiers.count : 0;
+    for (let i = 0; i < n; i++) {
+      this.soldiers.mesh.getMatrixAt(i, this.bm);
+      this.bannerPoles.setMatrixAt(i, this.bm);
+      this.bannerFlags.setMatrixAt(i, this.bm);
+      const o = this.soldiers.owners[i];
+      const side = this.bannerSide[o] ?? 0;
+      const cell = side === 1 ? 254 : side === 2 ? 255 : o % (ATLAS_GRID * ATLAS_GRID);
+      this.bannerCells.setXY(i, (cell % ATLAS_GRID) / ATLAS_GRID, 1 - (Math.floor(cell / ATLAS_GRID) + 1) / ATLAS_GRID);
+    }
+    this.bannerPoles.count = this.bannerFlags.count = n;
+    if (!n) return;
+    this.bannerPoles.instanceMatrix.needsUpdate = true;
+    this.bannerFlags.instanceMatrix.needsUpdate = true;
+    this.bannerCells.needsUpdate = true;
+  }
+
+  /** 旗指物の色分け（源平の白旗・赤旗）。sides[勢力] = 0 自家の家紋 / 1 白旗 / 2 赤旗 */
+  setBannerSides(sides: number[]): void {
+    this.bannerSide = sides.slice();
+  }
+
   private makeBigFlag(): THREE.Mesh {
     const geometry = new THREE.PlaneGeometry(1.6, 1, 16, 6).translate(
       0.8,
@@ -1476,6 +1792,7 @@ export class War3D {
     ]);
     DEM = null;
     this.medieval = !!theater.medieval;
+    this.townStyle = theater.townStyle ?? null;
     EXAG = theater.demExag ?? 5;
     MAX_EDGE = theater.unitBase * 2;
     this.cities = theater.cities
@@ -2123,8 +2440,18 @@ export class War3D {
   }
 
   // ---------- 色 ----------
+  /** 陣営の表示：勢力ごとの塗り色（無ければ勢力色） */
+  private ownerColors: string[] | null = null;
+
+  setOwnerColors(colors: string[] | null): void {
+    const key = (c: string[] | null) => (c ? c.join(",") : "");
+    if (key(colors) === key(this.ownerColors)) return;
+    this.ownerColors = colors ? colors.slice() : null;
+    this.repaintAll();
+  }
+
   private baseColor(id: number, owner: number, out: THREE.Color): THREE.Color {
-    out.set(colorOf(owner));
+    out.set(this.ownerColors?.[owner] ?? colorOf(owner));
     if (this.tileMode === "terrain") {
       const town = this.snap?.towns[id];
       const lat = town?.lat ?? 36;
@@ -2294,6 +2621,12 @@ export class War3D {
     for (let id = 0; id < urls.length; id++) {
       const [x, y] = this.cellOrigin(id);
       ctx.fillStyle = colorOf(id);
+      ctx.fillRect(x, y, CELL_W, CELL_H);
+    }
+    // 源氏の白旗・平家の赤旗（無地。旗指物で陣営を見分ける）
+    for (const [cell, color] of [[254, "#f3f0e6"], [255, "#b3202a"]] as const) {
+      const [x, y] = this.cellOrigin(cell);
+      ctx.fillStyle = color;
       ctx.fillRect(x, y, CELL_W, CELL_H);
     }
     this.atlasTexture.needsUpdate = true;
@@ -2707,6 +3040,8 @@ export class War3D {
     this.soldiers.begin();
     this.tanks.begin();
     this.buildings.begin();
+    this.houses.machiya.begin();
+    this.houses.europe.begin();
     this.poles.begin();
     for (const stack of this.stacks) {
       const n = Math.max(
@@ -2725,7 +3060,7 @@ export class War3D {
         const lz = row * gap;
         const sx = stack.x + lx * cos + lz * sin,
           sz = stack.z - lx * sin + lz * cos;
-        this.soldiers.push(sx, groundY(sx, sz), sz, yaw, size, color, 0);
+        this.soldiers.push(sx, groundY(sx, sz), sz, yaw, size, color, 0, stack.owner);
       }
       const tanks = this.medieval ? 0 : stack.troops >= 12000 ? 2 : stack.troops >= 5000 ? 1 : 0;
       for (let i = 0; i < tanks; i++) {
@@ -2751,9 +3086,38 @@ export class War3D {
       : snap.towns;
     // ビル・名所はジオラマの一部なので、ズームしても実寸のまま（引くと小さく見える）
     const bsize = this.unitBase;
+    const houses = this.townStyle ? this.houses[this.townStyle] : null;
     for (const town of sites) {
       const pop = town.pop ?? 5;
       const cap = capitals.has(town.id);
+      if (houses) {
+        // 中世・近世：低い町家が寄り集まる。本拠は多く。焼けた町は黒く崩れる
+        const n = Math.min(cap ? 14 : 8, Math.max(2, Math.round(pop / 4) + (cap ? 5 : 0)));
+        const x0 = px(town.lon),
+          z0 = pz(town.lat);
+        const ruined = this.burning.has(town.id);
+        const street = hash(town.id * 7) * Math.PI;
+        for (let i = 0; i < n; i++) {
+          // 通りに沿って二列に並べる
+          const along = (Math.floor(i / 2) - n / 4) * bsize * 0.42;
+          const side = (i % 2 ? 1 : -1) * bsize * 0.32;
+          const bx = x0 - bsize * 1.2 + Math.cos(street) * along - Math.sin(street) * side,
+            bz = z0 + Math.sin(street) * along + Math.cos(street) * side;
+          const shade = ruined ? "#3a3632" : ["#ffffff", "#e9e1d2", "#d8cfbf", "#f4ede2"][(town.id + i) % 4];
+          const k = houses.push(bx, groundY(bx, bz), bz, -street, 1, shade, 0);
+          if (k < 0) break;
+          const w = bsize * (0.3 + hash(i + town.id * 13) * 0.12);
+          houses.mesh.setMatrixAt(
+            k,
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(bx, groundY(bx, bz), bz),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(ruined ? (hash(i + 3) - 0.5) * 0.4 : 0, -street + (i % 2 ? Math.PI : 0), 0)),
+              new THREE.Vector3(w, bsize * (0.32 + (cap ? 0.08 : 0)) * (ruined ? 0.35 : 1), w * 0.9),
+            ),
+          );
+        }
+        continue;
+      }
       const n = Math.min(
         cap ? 8 : 5,
         Math.max(1, Math.round(pop / 8) + (cap ? 3 : 0)),
@@ -2857,7 +3221,10 @@ export class War3D {
     this.flags.instanceMatrix.needsUpdate = true;
     this.flagCells.needsUpdate = true;
     this.buildings.end();
+    this.houses.machiya.end();
+    this.houses.europe.end();
     this.poles.end();
+    this.layoutEraSites(bsize);
     const sel = snap.towns[this.selectedTown];
     this.bigFlag.visible = !!sel;
     if (sel) {
@@ -2906,7 +3273,7 @@ export class War3D {
         const def = d === player ? "#ff5a36" : colorOf(d);
         this.queue.push({
           at: now + delay,
-          run: () => this.startSkirmish(x0, z0, x1, z1, captured, atk, def, o.troops),
+          run: () => this.startSkirmish(x0, z0, x1, z1, captured, atk, def, o.troops, o.owner, d),
         });
       }
       // 後方の砲兵の支援射撃（地上戦があるときは控えめに）
@@ -3018,6 +3385,8 @@ export class War3D {
     atk: string,
     def: string,
     troops: number,
+    atkOwner = 0,
+    defOwner = 0,
   ): void {
     if (this.skirmishes.length >= 6) this.skirmishes.shift();
     const nA = Math.max(6, Math.min(14, Math.round(troops / 700)));
@@ -3037,6 +3406,8 @@ export class War3D {
       won,
       atk,
       def,
+      atkOwner,
+      defOwner,
       nA,
       nD,
       tanks: this.medieval ? 0 : Math.min(3, 1 + Math.floor(troops / 6000)),
@@ -3102,11 +3473,11 @@ export class War3D {
         if (Math.random() < 0.5)
           this.smoke.emit(tx, groundY(tx, tz) + size * 0.2, tz, 0, size * 3, 0, size * 0.9, 0.7, 1.6, 0.45, 0.4, 0.32); // 着弾の土煙
       };
-      const sides: [string, number, number[], number, number][] = [
-        [sk.atk, sk.nA, sk.downA, -gap + advance, 1],
-        [sk.def, sk.nD, sk.downD, size * 2, -1],
+      const sides: [string, number, number[], number, number, number][] = [
+        [sk.atk, sk.nA, sk.downA, -gap + advance, 1, sk.atkOwner],
+        [sk.def, sk.nD, sk.downD, size * 2, -1, sk.defOwner],
       ];
-      for (const [color, n, down, back, dir] of sides) {
+      for (const [color, n, down, back, dir, owner] of sides) {
         const face = dir > 0 ? yaw : yaw + Math.PI;
         const enemy = dir > 0 ? sides[1] : sides[0];
         for (let i = 0; i < n; i++) {
@@ -3116,7 +3487,7 @@ export class War3D {
           const y = groundY(x, z);
           const fell = age - down[i];
           const moving = dir > 0 && fell < 0 && (age < sk.dur * 0.7 || age > sk.dur) ? 1 : 0;
-          const idx = this.soldiers.push(x, y, z, face, size, color, moving);
+          const idx = this.soldiers.push(x, y, z, face, size, color, moving, owner);
           if (idx < 0) continue;
           if (fell > 0) {
             this.soldiers.set(idx, x, y, z, face, size, -Math.min(1, fell / 0.35) * Math.PI * 0.5);
@@ -3628,6 +3999,51 @@ export class War3D {
     this.layoutScale = 0;
   }
 
+  /** 源平・戦国の社寺・城を置く（空で消す） */
+  setEraSites(items: EraSite[]): void {
+    for (const s of this.eraSites) {
+      this.world.remove(s.mesh);
+      s.mesh.geometry.dispose();
+    }
+    this.eraSites = [];
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    for (const kind of Object.keys(ERA_SHAPES) as EraSiteKind[]) {
+      const mine = items.filter((it) => it.kind === kind);
+      if (!mine.length) continue;
+      const mesh = new THREE.InstancedMesh(ERA_SHAPES[kind](), material, mine.length);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.setColorAt(0, new THREE.Color());
+      this.world.add(mesh);
+      this.eraSites.push({ mesh, items: mine });
+    }
+    this.layoutScale = 0;
+  }
+
+  /** その月の姿にする：無いものは大きさ0、焼け跡は低く黒く */
+  private layoutEraSites(bsize: number): void {
+    const snap = this.snap;
+    if (!snap || !this.eraSites.length) return;
+    const m4 = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      v = new THREE.Vector3(),
+      sc = new THREE.Vector3(),
+      c = new THREE.Color();
+    for (const s of this.eraSites) {
+      s.items.forEach((it, i) => {
+        const state = eraSiteState(it, snap.year ?? 0, snap.month ?? 1);
+        const x = px(it.lon),
+          z = pz(it.lat);
+        const k = bsize * 1.5 * (it.scale ?? 1) * (state === 0 ? 0 : 1);
+        q.setFromEuler(new THREE.Euler(0, hash(i * 7 + it.lon) * 0.6 - 0.3, 0));
+        s.mesh.setMatrixAt(i, m4.compose(v.set(x, groundY(x, z), z), q, sc.set(k, state === 2 ? k * 0.22 : k, k)));
+        s.mesh.setColorAt(i, state === 2 ? c.set(0x2e2a26) : c.set(0xffffff));
+      });
+      s.mesh.instanceMatrix.needsUpdate = true;
+      if (s.mesh.instanceColor) s.mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   /** 名所を置く：items は [経度, 緯度, 種類, 名称, 町ID] */
   setSites(items: [number, number, number, string, number][]): void {
     for (const s of this.sites) {
@@ -3941,11 +4357,13 @@ export class War3D {
             size,
             m.color,
             1,
+            m.owner,
           );
       }
     }
     this.animateSkirmishes(t, this.frameDt);
     this.soldiers.end();
+    this.syncBanners();
     this.tanks.end();
     this.ships.end();
   }

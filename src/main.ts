@@ -6,6 +6,7 @@ import { War3D } from "./war3d";
 import { handleAudioInput, play, renderAudioSettings } from "./audio";
 import type { Theater } from "./war3d";
 import { isJapanHistory, isMedieval, isPreModern, loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
+import { ERA_SITES, eraSiteState, type EraSite } from "./era-sites";
 import { dueEvents, eventCalls, type HistoryEvent } from "./history";
 import { treatiesOf } from "./treaties";
 import { animate } from "animejs";
@@ -138,7 +139,7 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
   { id: "worldmodern", title: "現代世界", date: "現在", lead: "今日の全世界の国と州。" },
   // 中世・近世ヨーロッパ（題と説明は scripts/build-medieval.mjs の STAGES と同じ）
   // 日本の歴史（題と説明は scripts/build-japan-history.mjs の STAGES と同じ）
-  { id: "genpei", title: "源平合戦", date: "1180年（治承4年）10月", lead: "以仁王の令旨から半年。頼朝は鎌倉に入り、甲斐源氏と義仲も兵を挙げた。福原の平家、平泉の奥州藤原氏、院宣を下す後白河法皇。" },
+  { id: "genpei", title: "源平合戦と鎌倉殿", date: "1180年（治承4年）8月", lead: "頼朝の挙兵から承久の乱まで。北条・三浦・和田・畠山・梶原・比企…坂東の御家人ひとりひとりが一つの家。寝返りと粛清の時代。" },
   { id: "sengoku", title: "戦国時代", date: "1560年（永禄3年）5月", lead: "桶狭間の戦いの直前。織田信長、今川義元、武田信玄、長尾景虎、三好長慶、毛利元就、将軍足利義輝。60の家と家紋。" },
   { id: "m1000", title: "ビザンツ帝国の最盛期", date: "1000年", lead: "バシレイオス2世のビザンツ帝国とオットー3世の神聖ローマ帝国。キエフ・ルーシ、後ウマイヤ朝、第一次ブルガリア帝国。" },
   { id: "m1200", title: "十字軍の時代", date: "1200年", lead: "第4回十字軍の前夜。シュタウフェン朝とヴェルフ家が争う帝国、アンジュー帝国、ルーシ諸公国、シチリア王国。" },
@@ -356,11 +357,11 @@ function worldTheater(r: Realm): Theater {
   const topology = r.data?.topology as Theater["topology"];
   if (isJapanHistory(r.id)) {
     // 源平・戦国：日本の地形に、当時の勢力で塗った市区町村。鉄道・近代の街並み・飛行機は無し
-    return { ...JAPAN_THEATER, id: r.id, topology, routes: undefined, medieval: true };
+    return { ...JAPAN_THEATER, id: r.id, topology, routes: undefined, medieval: true, townStyle: "machiya" };
   }
   if (isMedieval(r.id)) {
     // 中世・近世：鉄道・近代都市・旅客機は無し。地形は欧州と同じ
-    return { id: r.id, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16, dem: "data/dem-europe.json", demExag: 6, medieval: true };
+    return { id: r.id, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16, dem: "data/dem-europe.json", demExag: 6, medieval: true, townStyle: "europe" };
   }
   if (r.id.startsWith("world")) {
     return {
@@ -376,11 +377,19 @@ function worldTheater(r: Realm): Theater {
 
 /** 全国の名所（観光資源）：町ID → [種類, 名称] */
 let sitesByTown = new Map<number, [string, string][]>();
+/** 源平・戦国の社寺・城：町ID → その町にあるもの */
+let eraSitesByTown = new Map<number, EraSite[]>();
+const ERA_KIND_NAMES: Record<string, string> = {
+  jinja: "神社", taisha: "大社", itsukushima: "神社", tera: "寺", pagoda: "塔", daibutsuden: "大仏殿", daibutsu: "大仏", konjikido: "阿弥陀堂",
+  hoodo: "阿弥陀堂", sanjusangendo: "仏堂", yakata: "館", gosho: "御所", yamajiro: "城", tenshu: "城", nanbanji: "教会", shuri: "王城",
+};
 
 async function ensureTheater(target: Scenario): Promise<void> {
   if (theaterLoaded === target) return;
+  eraSitesByTown = new Map();
   if (target === "japan") {
     await war.setTheater(JAPAN_THEATER);
+    war.setEraSites([]);
     const res = await fetch(new URL("data/landmarks.json", document.baseURI));
     if (res.ok) {
       const data = (await res.json()) as { types: string[]; items: [number, number, number, string, number][] };
@@ -398,10 +407,22 @@ async function ensureTheater(target: Scenario): Promise<void> {
     // 世界の名所（欧州は範囲内のものだけ）
     const sites = await fetch(new URL("data/landmarks-world.json", document.baseURI)).then((r) => (r.ok ? r.json() : { items: [] })) as { items: [number, number, number, string, number][] };
     // 中世・近世は近代の名所（エッフェル塔など）を出さない
+    // 源平・戦国：その時代の社寺・城・館。いちばん近い町に結びつける
+    const era = isJapanHistory(target) ? ERA_SITES : [];
+    war.setEraSites(era);
+    for (const site of era) {
+      let best = -1, bd = Infinity;
+      realm.data?.provinces.forEach((p, i) => {
+        const d = (p.lon - site.lon) ** 2 + (p.lat - site.lat) ** 2;
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0) eraSitesByTown.set(best, [...(eraSitesByTown.get(best) ?? []), site]);
+    }
     war.setSites(isPreModern(target) ? [] : sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
   }
   await war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
-  war.setPrefLabels(realm.names.map((_, i) => prefLabel(i + 1)));
+  // 源平・戦国の地図の名前は短く（「源頼朝（鎌倉殿）」→「源頼朝」）
+  war.setPrefLabels(realm.names.map((_, i) => (isJapanHistory(target) ? prefLabel(i + 1).replace(/（[^）]*）/g, "") : prefLabel(i + 1))));
   theaterLoaded = target;
 }
 
@@ -532,6 +553,71 @@ function renderMap(): void {
   $("#mapLegend").innerHTML = [factionById(snap.player), ...rivals]
     .map((f) => `<span class="legend-item">${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}<b>${f.towns}</b></span>`)
     .join("");
+  renderBlocs();
+}
+
+/** 町の社寺・城（その月にあるもの。焼けていれば焼け跡と書く） */
+function eraSitesPanel(townId: number): string {
+  const here = (eraSitesByTown.get(townId) ?? []).map((site) => [site, eraSiteState(site, snap.year, snap.month)] as const).filter(([, st]) => st > 0);
+  if (!here.length) return "";
+  return `<div class="panel-section"><h3>社寺・城<small>${here.length}</small></h3><ul class="site-list">${here
+    .map(([site, st]) => `<li><em>${ERA_KIND_NAMES[site.kind] ?? ""}</em>${html(site.name)}${st === 2 ? "（焼け跡）" : ""}<br><small>${html(site.note)}</small></li>`)
+    .join("")}</ul></div>`;
+}
+
+/** 同盟でつながった勢力の組（陣営）。代表は町のいちばん多い家 */
+function blocs(): { leader: number; members: number[] }[] {
+  const n = snap.factions.length;
+  const parent = Array.from({ length: n + 1 }, (_, i) => i);
+  const find = (a: number): number => (parent[a] === a ? a : (parent[a] = find(parent[a])));
+  for (let a = 1; a <= n; a++) {
+    if (!snap.factions[a - 1]?.alive) continue;
+    for (let b = a + 1; b <= n; b++) if (snap.factions[b - 1]?.alive && treatyAt(a, b) & 1) parent[find(a)] = find(b);
+  }
+  const groups = new Map<number, number[]>();
+  for (let a = 1; a <= n; a++) if (snap.factions[a - 1]?.alive) groups.set(find(a), [...(groups.get(find(a)) ?? []), a]);
+  return [...groups.values()].map((members) => ({
+    leader: members.reduce((x, y) => (factionById(y).towns > factionById(x).towns ? y : x)),
+    members,
+  }));
+}
+
+/** 源平の陣営名：頼朝（亡ければ北条）の陣営が源氏方、平家の陣営が平家方 */
+function genpeiSide(members: number[]): 0 | 1 | 2 {
+  if (realm.id !== "genpei") return 0;
+  const id = (key: string) => realm.ids.indexOf(key) + 1;
+  const genji = snap.factions[id("yoritomo") - 1]?.alive ? id("yoritomo") : id("hojo");
+  if (members.includes(genji) && !members.includes(id("taira"))) return 1;
+  if (members.includes(id("taira")) && !members.includes(genji)) return 2;
+  return 0;
+}
+
+let blocMode = false;
+
+function renderBlocs(): void {
+  const list = blocs();
+  const sides: number[] = [];
+  const colors: string[] = [];
+  for (const b of list) {
+    const side = genpeiSide(b.members);
+    const color = b.members.includes(snap.player) ? colorOf(snap.player) : colorOf(b.leader);
+    for (const m of b.members) {
+      sides[m] = side;
+      if (b.members.length > 1) colors[m] = color;
+    }
+  }
+  war.setBannerSides(sides);
+  war.setOwnerColors(blocMode ? colors : null);
+  if (!blocMode) return;
+  const towns = (b: { members: number[] }) => b.members.reduce((sum, m) => sum + factionById(m).towns, 0);
+  const shown = list.filter((b) => b.members.length > 1).sort((a, b) => towns(b) - towns(a)).slice(0, 6);
+  $("#mapLegend").innerHTML = shown
+    .map((b) => {
+      const side = genpeiSide(b.members);
+      const name = side === 1 ? "源氏方" : side === 2 ? "平家方" : `${prefLabel(b.leader)}の陣営`;
+      return `<span class="legend-item">${flagImg(prefFlag(b.leader), "flag-inline", colorOf(b.leader))}${html(name)}<small>${b.members.length}家</small><b>${towns(b)}</b></span>`;
+    })
+    .join("") || `<span class="legend-item">同盟を結んだ陣営は無い</span>`;
 }
 
 // ---------- 日本：左パネル ----------
@@ -908,6 +994,7 @@ function renderRight(): void {
     ${commands}
     ${(sitesByTown.get(t.id)?.length ?? 0) > 0 ? `<div class="panel-section"><h3>名所<small>${sitesByTown.get(t.id)?.length}</small></h3>
       <ul class="site-list">${(sitesByTown.get(t.id) ?? []).slice(0, 40).map(([type, name]) => `<li><em>${html(type)}</em>${html(name)}</li>`).join("")}</ul></div>` : ""}
+    ${eraSitesPanel(t.id)}
     <div class="panel-section"><h3>${html(prefLabel(t.p))}の${realm.words.towns}<small>${list.length}</small></h3><div class="town-list">${townList}</div></div>`;
 }
 
@@ -1135,7 +1222,9 @@ function factionOfId(id: string): number {
 
 function applyEvent(event: HistoryEvent): void {
   let next = snap;
-  for (const c of eventCalls(event, factionOfId)) next = engine.event(c.kind, c.actor, c.target, c.value);
+  const any = (id: string): number => realm.ids.indexOf(id) + 1;
+  const town = (name: string): number => realm.data?.provinces.findIndex((p) => p.nameJa === name) ?? -1;
+  for (const c of eventCalls(event, factionOfId, any, town)) next = engine.event(c.kind, c.actor, c.target, c.value);
   apply(next);
 }
 
@@ -1145,10 +1234,11 @@ function runHistory(): HistoryEvent[] {
   if (realm.id === "japan" || snap.result !== 0) return [];
   const shown: HistoryEvent[] = [];
   for (const e of dueEvents(realm.id, snap.year, snap.month)) {
-    const actor = factionOfId(e.actor);
+    const actor = e.rise ? realm.ids.indexOf(e.actor) + 1 : factionOfId(e.actor);
     if (!actor) continue;
     shown.push(e);
-    if (actor === snap.player && e.choice) pendingEvent = e;
+    // 選べるのは月に一つ（ほかは史実どおりに起きる）
+    if (actor === snap.player && e.choice && !pendingEvent) pendingEvent = e;
     else applyEvent(e);
   }
   return shown;
@@ -1263,6 +1353,12 @@ async function handleAction(action: string, el: Element): Promise<void> {
       const mode = el.getAttribute("data-mode") as TileMode;
       war.setTileMode(mode);
       document.querySelectorAll("[data-action='tile']").forEach((b) => b.classList.toggle("selected", b.getAttribute("data-mode") === mode));
+      break;
+    }
+    case "bloc": {
+      blocMode = !blocMode;
+      el.classList.toggle("selected", blocMode);
+      renderMap();
       break;
     }
     case "units3d": {

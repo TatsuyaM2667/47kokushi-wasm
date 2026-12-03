@@ -2,7 +2,7 @@ import {
   PREF_COUNT, PREF_NAMES, SPECIALS, PERSONALITIES,
   NAVAL, REGIONS, REGION_NAMES, STARS, LAND_PAIRS, SEA_PAIRS,
   START_YEAR, START_MONTH, TYPHOON_LAT, TERRAIN_SCALE, WORD_TOWN, WORD_CAPITAL, WORD_ELECTION,
-  WIN_TEXT, PICKED_TEXT, INITIAL_OWNER, INITIAL_IDEOLOGY, seedRelations,
+  WIN_TEXT, PICKED_TEXT, INITIAL_OWNER, INITIAL_IDEOLOGY, seedRelations, INTRIGUE, PASSIVE,
 } from "./data";
 import {
   REAL_TOWN_COUNT, REAL_NAMES, REAL_PREF, REAL_POP, REAL_LON, REAL_LAT,
@@ -1132,7 +1132,7 @@ function defectionTarget(id: i32, oldOwner: i32): i32 {
   for (let k = game.neighborStart[id]; k < game.neighborStart[id + 1]; k++) {
     let e = game.towns[game.neighborTo[k]];
     if (e.owner == oldOwner || e.owner < 1 || e.owner > PREF_COUNT) continue;
-    if (faction(e.owner).alive == 0) continue;
+    if (faction(e.owner).alive == 0 || PASSIVE.includes(e.owner)) continue;
     if (hasTreaty(oldOwner, e.owner, 1) || hasTreaty(oldOwner, e.owner, 2)) continue;
     let score = <f64>faction(e.owner).towns * 12.0 + <f64>e.troops * 0.02
       - <f64>game.rel[idx(oldOwner, e.owner)] * 0.6;
@@ -1412,6 +1412,56 @@ function updateSupport(): void {
   f.support = clamp(val, 0.0, 100.0);
 }
 
+/** 源平・戦国：CPU どうしの裏切り（同盟を破って攻める）と結託（共通の敵に対して手を組む） */
+function intrigue(): void {
+  if (game.turn < 6) return;
+  let n = PREF_COUNT + 1;
+  // 勢力どうしが隣り合っているか（陸・海の隣接から）
+  let border = new Uint8Array(n * n);
+  for (let i = 0; i < game.towns.length; i++) {
+    let a = game.towns[i].owner;
+    for (let k = game.neighborStart[i]; k < game.neighborStart[i + 1]; k++) {
+      let b = game.towns[game.neighborTo[k]].owner;
+      if (a != b) border[a * n + b] = 1;
+    }
+  }
+  let totals = new Int32Array(n);
+  for (let i = 0; i < game.towns.length; i++) totals[game.towns[i].owner] += game.towns[i].troops;
+  let events = 0;
+  for (let fid = 1; fid <= PREF_COUNT && events < 1; fid++) {
+    if (fid == game.player) continue;
+    let f = faction(fid);
+    if (f.alive == 0) continue;
+    // 裏切り：好戦的・野心家は、仲の冷えた弱い同盟相手を攻める（義理堅い家は裏切らない）
+    if (f.personality == 0 || f.personality == 4) {
+      for (let g = 1; g <= PREF_COUNT; g++) {
+        if (g == fid || faction(g).alive == 0 || border[fid * n + g] == 0 || !hasTreaty(fid, g, 1)) continue;
+        if (game.rel[idx(fid, g)] >= 10 || totals[fid] < totals[g] || rndF() > 0.05) continue;
+        game.treaty[idx(fid, g)] = 0;
+        game.treaty[idx(g, fid)] = 0;
+        adjustRel(fid, g, -50);
+        f.warTarget = g;
+        addNews(4, f.name + "が" + faction(g).name + "を裏切った！ 同盟を破って兵を向けた。");
+        events++;
+        break;
+      }
+    }
+    // 結託：狙っている敵と仲の悪い第三の勢力と手を組む
+    let e = f.warTarget;
+    if (e < 1 || e > PREF_COUNT || faction(e).alive == 0 || rndF() > 0.02) continue;
+    for (let h = 1; h <= PREF_COUNT; h++) {
+      if (h == fid || h == e || h == game.player || faction(h).alive == 0 || border[h * n + e] == 0) continue;
+      if (hasTreaty(fid, h, 1) || hasTreaty(h, e, 1) || game.rel[idx(h, e)] > -20 || game.rel[idx(fid, h)] < 0) continue;
+      setTreaty(fid, h, 1, 24);
+      adjustRel(fid, h, 20);
+      faction(h).warTarget = e;
+      addNews(3, f.name + "と" + faction(h).name + "が、" + faction(e).name + "を討つために結託した。");
+      events++;
+      break;
+    }
+  }
+}
+
 function cpuTurn(): void {
   if (game.turn < 6) return;
   // 勢力ごとの総兵力は一度だけ数える（相手選びで何度も使う）
@@ -1426,6 +1476,8 @@ function cpuTurn(): void {
     let own = ownedTowns(fid);
     if (own.length == 0) continue;
     let front = frontTowns(fid);
+    // 蝦夷・琉球など、自分からは攻め込まない勢力（守りを固めるだけ）
+    if (PASSIVE.includes(fid)) { reinforceFront(fid, own, front); continue; }
     chooseWarTarget(fid, front, totals);
     reinforceFront(fid, own, front);
     let ap = clampI(apFor(f, ro), 1, 6);
@@ -1663,6 +1715,7 @@ export function endMonth(): string {
   supplyUpdate();
   economyTurn();
   cpuTurn();
+  if (INTRIGUE) intrigue();
   recount();
   supplyUpdate();
   updateSupport();
@@ -1860,7 +1913,54 @@ export function snapshot(): string {
 export function historyEvent(kind: i32, actor: i32, target: i32, value: i32): string {
   if (actor < 1 || actor > PREF_COUNT || game.result != 0) return snapshot();
   let f = faction(actor);
+  if (kind == 7) {
+    // 町を渡す（挙兵・恩賞・寝返り）。滅んだ・まだ現れていない勢力はここで蘇る
+    if (value < 0 || value >= game.towns.length) return snapshot();
+    let t = game.towns[value];
+    let old = t.owner;
+    if (old == actor) return snapshot();
+    t.owner = actor;
+    t.troops = <i32>Math.max(<f64>t.troops, 2000.0);
+    t.morale = clampI(t.morale, 60, 100);
+    if (old >= 1 && old <= PREF_COUNT && faction(old).capitalTown == value) relocateCapital(old, value);
+    if (f.alive == 0 || f.capitalTown < 0) {
+      f.alive = 1;
+      f.capitalTown = value;
+      t.capitalTown = 1;
+      f.morale = clampI(f.morale, 60, 100);
+      addNews(4, f.name + "が" + t.name + "で兵を挙げた！");
+    } else {
+      t.capitalTown = 0;
+      addNews(2, t.name + "が" + f.name + "のものになった。");
+    }
+    recount();
+    return snapshot();
+  }
   if (f.alive == 0) return snapshot();
+  if (kind == 6) {
+    // 本拠を移す（自分の町だけ）
+    if (value < 0 || value >= game.towns.length || game.towns[value].owner != actor) return snapshot();
+    if (f.capitalTown >= 0) game.towns[f.capitalTown].capitalTown = 0;
+    f.capitalTown = value;
+    let c = game.towns[value];
+    c.capitalTown = 1;
+    c.castle = clampI(c.castle, 2, 4);
+    addNews(3, f.name + "が" + WORD_CAPITAL + "を" + c.name + "へ移した。");
+    return snapshot();
+  }
+  if (kind == 8) {
+    // 寝返り：今の同盟・停戦をすべて解く（元の味方との関係は冷える）
+    let left = 0;
+    for (let g = 1; g <= PREF_COUNT; g++) {
+      if (g == actor || (game.treaty[idx(actor, g)] & 3) == 0) continue;
+      game.treaty[idx(actor, g)] &= ~3;
+      game.treaty[idx(g, actor)] &= ~3;
+      adjustRel(actor, g, -25);
+      left++;
+    }
+    if (left > 0) addNews(4, f.name + "が寝返った！ これまでの味方と手を切った。");
+    return snapshot();
+  }
   if (kind == 3) {
     f.morale = clampI(f.morale + value, 5, 100);
     f.support = clamp(f.support + <f64>value, 5.0, 95.0);
@@ -1874,6 +1974,18 @@ export function historyEvent(kind: i32, actor: i32, target: i32, value: i32): st
     game.treaty[idx(target, actor)] = 0;
     adjustRel(actor, target, -40);
     addNews(3, f.name + "が" + e.name + "との約束を破った。");
+    return snapshot();
+  }
+  if (kind == 9) {
+    // 陣営に加わる：相手と、相手の同盟相手すべてと長い同盟を結ぶ（御家人の連合など）
+    let joined = 0;
+    for (let g = 1; g <= PREF_COUNT; g++) {
+      if (g == actor || faction(g).alive == 0 || (g != target && !hasTreaty(target, g, 1))) continue;
+      adjustRel(actor, g, g == target ? 40 : 20);
+      setTreaty(actor, g, 1, 600);
+      joined++;
+    }
+    addNews(3, f.name + "が" + e.name + "の陣営に加わった（" + joined.toString() + "家と同盟）。");
     return snapshot();
   }
   if (kind == 4) {
@@ -1902,7 +2014,8 @@ export function historyEvent(kind: i32, actor: i32, target: i32, value: i32): st
     queueOrder(actor, i, best, sent, 0, adjacent(i, best) == 2 ? 1 : 0);
     launched++;
   }
-  if (!border) return snapshot();
+  // 粛清・所領の没収（kind 2・value 1）は国境が無くてもできる
+  if (!border && !(kind == 2 && value == 1)) return snapshot();
   // 約束は破られ、関係は冷え込む
   let k1 = idx(actor, target), k2 = idx(target, actor);
   game.treaty[k1] = 0;
