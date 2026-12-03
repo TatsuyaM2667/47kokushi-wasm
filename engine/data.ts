@@ -281,3 +281,4 @@ export const INITIAL_IDEOLOGY: i32[] = [];
 export const INTRIGUE = false;
 /** 自分からは攻め込まない勢力 */
 export const PASSIVE: i32[] = [];
+export const PROTECT_UNTIL: i32[] = [];

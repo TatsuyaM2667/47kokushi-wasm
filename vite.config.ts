@@ -20,7 +20,8 @@ function precacheManifest() {
       };
       walk(dist);
       const all = files.filter((f) => f !== "precache.json" && f !== "sw.js" && !f.endsWith(".map")).sort();
-      const core = all.filter((f) => !f.startsWith("flags/") && !f.startsWith("bgm/")); // BGMは重いので「すべて保存」のときだけ
+      // 国旗とBGMは重いので「すべて保存」のときだけ。家紋（源平・戦国、約3MB）は最初から保存して、通信なしでも全家の紋が出るように
+      const core = all.filter((f) => (!f.startsWith("flags/") || f.startsWith("flags/kamon/")) && !f.startsWith("bgm/"));
       const hash = createHash("sha1");
       for (const f of all) hash.update(f).update(readFileSync(join(dist, f)));
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ version: hash.digest("hex").slice(0, 12), core, all }));

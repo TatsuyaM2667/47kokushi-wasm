@@ -20,7 +20,21 @@ const SCENARIOS = {
   genpei: { file: "japan-genpei", cities: null, start: [1180, 8], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 武家の棟梁として日本をひとつにまとめた。",
     words: { capital: "本拠", election: "評定", town: "郷" }, regionNames: "japan", passive: ["ezo", "ryukyu"] },
   sengoku: { file: "japan-sengoku", cities: null, start: [1560, 5], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 戦国の世を終わらせた。",
-    words: { capital: "居城", election: "評定", town: "郷" }, regionNames: "japan", passive: ["ezo", "ryukyu"] },
+    words: { capital: "居城", election: "評定", town: "郷" }, regionNames: "japan", passive: ["ezo", "ryukyu", "kakizaki"],
+    // 史実の主役：史実で滅ぶ（降る）年月まで、CPU どうしの戦では居城が落ちない
+    protect: {
+      oda: [1582, 6], imagawa: [1569, 5], matsudaira: [1603, 3], takeda: [1582, 3], hojo: [1590, 7], nagao: [1600, 1], satomi: [1600, 1],
+      satake: [1600, 1], date: [1600, 1], saito: [1567, 8], asakura: [1573, 8], azai: [1573, 9], rokkaku: [1568, 9], ashikaga: [1573, 7],
+      miyoshi: [1573, 11], matsunaga: [1577, 10], honganji: [1580, 8], nagashima: [1574, 9], "kaga-ikki": [1580, 11], enryakuji: [1571, 9],
+      kitabatake: [1576, 11], iga: [1581, 9], mori: [1600, 10], amago: [1566, 11], ukita: [1600, 9], bessho: [1580, 1], yamana: [1581, 10],
+      chosokabe: [1600, 1], ichijo: [1575, 7], otomo: [1600, 1], shimazu: [1600, 10], ryuzoji: [1600, 1], ito: [1577, 12],
+      hashiba: [1600, 10], akechi: [1582, 6], shibata: [1583, 4], niwa: [1585, 4], maeda: [1600, 1], takigawa: [1586, 1], hosokawa: [1600, 1],
+      araki: [1579, 11], "amago-saiko": [1578, 7], yoshihiro: [1600, 10], ishida: [1600, 9], sanada: [1600, 1], kiso: [1590, 1],
+      anayama: [1582, 6], kikkawa: [1600, 10], kobayakawa: [1600, 10], tachibana: [1568, 7], takahashi: [1586, 7], hatano: [1579, 6],
+      cho: [1577, 9], "hatakeyama-noto": [1577, 9], toyama: [1572, 11], akiyama: [1575, 11], baba: [1575, 5], kosaka: [1578, 5],
+      okudaira: [1600, 1], kira: [1561, 9], asahina: [1569, 5], ii: [1600, 1], oura: [1600, 1], kunohe: [1591, 9],
+      nanbu: [1600, 1], ando: [1600, 1], mogami: [1600, 1], ashina: [1589, 6], osaki: [1590, 8], kasai: [1590, 8], soma: [1600, 1], nihonmatsu: [1585, 11],
+    } },
 };
 // 日本の地方（scripts/kuni.mjs の KUNI_REGION と同じ順）
 const JAPAN_REGIONS = ["", "畿内", "東海", "関東", "東山", "奥羽", "北陸", "山陰", "山陽", "南海", "西海", "蝦夷", "琉球"];
@@ -131,7 +145,8 @@ function build(id, cfg) {
     if (!own.length) return c.capProvince ?? 0;
     return own.includes(c.capProvince) ? c.capProvince : own.sort((a, b) => pop[b] - pop[a])[0] ?? 0;
   });
-  capital.forEach((c, i) => { if (byCountry.get(countries[i].id)?.length) pop[c] += 15; });
+  // 源平・戦国：大名（体制2）の居城には旗本・馬廻りの大軍がいる（家臣の国衆と同じ兵では大名家がすぐ崩れる）
+  capital.forEach((c, i) => { if (byCountry.get(countries[i].id)?.length) pop[c] += cfg.regionNames === "japan" && countries[i].ideology === 2 ? 120 : 15; });
   const factionPop = countries.map(() => 0);
   provinces.forEach((_, i) => (factionPop[owner[i] - 1] += pop[i]));
   const regions = countries.map((c, i) => c.region ?? regionOf(pos[capital[i]] ?? c.capital));
@@ -200,6 +215,7 @@ export const INITIAL_OWNER: i32[] = ${arr(owner)};
 export const INITIAL_IDEOLOGY: i32[] = ${arr(ideology)};
 export const INTRIGUE: bool = ${cfg.regionNames === "japan"};
 export const PASSIVE: i32[] = ${arr((cfg.passive ?? []).map((id) => fid.get(id)))};
+export const PROTECT_UNTIL: i32[] = ${arr(cfg.protect ? countries.map((c) => (cfg.protect[c.id] ? cfg.protect[c.id][0] * 12 + cfg.protect[c.id][1] : 0)) : [])};
 export function seedRelations(rel: (a: i32, b: i32, d: i32) => void, treaty: (a: i32, b: i32, bit: i32, months: i32) => void): void {
 ${rels.join("\n")}
 }

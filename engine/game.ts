@@ -2,7 +2,7 @@ import {
   PREF_COUNT, PREF_NAMES, SPECIALS, PERSONALITIES,
   NAVAL, REGIONS, REGION_NAMES, STARS, LAND_PAIRS, SEA_PAIRS,
   START_YEAR, START_MONTH, TYPHOON_LAT, TERRAIN_SCALE, WORD_TOWN, WORD_CAPITAL, WORD_ELECTION,
-  WIN_TEXT, PICKED_TEXT, INITIAL_OWNER, INITIAL_IDEOLOGY, seedRelations, INTRIGUE, PASSIVE,
+  WIN_TEXT, PICKED_TEXT, INITIAL_OWNER, INITIAL_IDEOLOGY, seedRelations, INTRIGUE, PASSIVE, PROTECT_UNTIL,
 } from "./data";
 import {
   REAL_TOWN_COUNT, REAL_NAMES, REAL_PREF, REAL_POP, REAL_LON, REAL_LAT,
@@ -1499,6 +1499,9 @@ function cpuTurn(): void {
         let b = game.towns[j];
         if (b.owner == fid || game.neighborKind[k] == 0) continue;
         if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) continue;
+        if (INTRIGUE && !hostile(fid, b.owner)) continue;
+        // 史実の主役の居城は、史実で滅ぶ年月まで CPU どうしの戦では落ちない（大河の筋を保つ。プレイヤーは攻められる）
+        if (b.capitalTown == 1 && b.owner != game.player && PROTECT_UNTIL.length > 0 && PROTECT_UNTIL[b.owner - 1] > year() * 12 + month()) continue;
         if (game.turn < 18 && b.owner == game.player) continue;
         let sent = <i32>(<f64>tw.troops * 0.75);
         if (sent < 800) continue;
@@ -1595,6 +1598,12 @@ function threatOn(id: i32, fid: i32): f64 {
 }
 
 /** 戦略目標：接している勢力のうち、自分に比べて最も弱い相手を狙う（約束・保護関係は除く） */
+/** 源平・戦国で戦を仕掛けられる相手か：好戦的・野心家は仲が少し冷えただけで、他は敵意が育ってから */
+function hostile(fid: i32, o: i32): bool {
+  let p = faction(fid).personality;
+  return game.rel[idx(fid, o)] < (p == 0 || p == 4 ? 20 : 5);
+}
+
 function chooseWarTarget(fid: i32, front: i32[], totals: Int32Array): void {
   let f = faction(fid);
   let mine = <f64>Math.max(1, totals[fid]);
@@ -1607,6 +1616,11 @@ function chooseWarTarget(fid: i32, front: i32[], totals: Int32Array): void {
       let o = game.towns[game.neighborTo[k]].owner;
       if (o == fid || o < 1 || faction(o).alive == 0) continue;
       if (hasTreaty(fid, o, 1) || hasTreaty(fid, o, 2)) continue;
+      if (INTRIGUE) {
+        // 源平・戦国：国境の小競り合いで少しずつ仲が冷え、敵意が育った相手とだけ戦を始める
+        if (rndF() < 0.02) adjustRel(fid, o, -1);
+        if (!hostile(fid, o)) continue;
+      }
       let ratio = <f64>totals[o] / mine;
       if (o == f.warTarget) currentRatio = ratio;
       if (ratio < bestRatio) { bestRatio = ratio; best = o; }

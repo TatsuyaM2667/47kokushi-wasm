@@ -149,6 +149,8 @@ test("源平合戦・戦国時代：当時の勢力で始まり、史実の同�
     assert.ok(s.treaty[me * n + fid(d, ally)] & 1, `${player} と ${ally} は同盟`);
     assert.ok(s.rel[me * n + fid(d, enemy)] < 0, `${player} と ${enemy} は敵対`);
     for (const c of d.countries) assert.ok(existsSync(new URL(`../public/${c.flag}`, import.meta.url)), `家紋 ${c.flag}`);
+    // 家紋は全家ぶん実物（丸に一字の村上水軍と、家紋を持たない蝦夷の文様だけは描いたもの）
+    for (const c of d.countries) assert.ok(!c.flag.includes("/gen-") || ["ezo", "murakami"].includes(c.id), `架空の旗印のまま: ${c.nameJa}`);
     for (let m = 0; m < 24; m++) s = call("nextMonth");
     assert.equal(s.result, 0);
   }

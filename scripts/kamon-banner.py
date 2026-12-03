@@ -11,8 +11,11 @@ for name in sorted(os.listdir(src)):
         continue
     path = os.path.join(src, name)
     keep = os.path.join(raw, name)
-    if not os.path.exists(keep) or os.path.getmtime(path) > os.path.getmtime(keep) + 1:
-        shutil.copy2(path, keep)  # 新しく取った家紋だけ元画像として控える
+    # 元画像は一度だけ控える。旗印（300x200）になった画像を控えると、作り直すたびに紋が小さくなる
+    if not os.path.exists(keep):
+        if Image.open(path).size == (300, 200):
+            continue  # 元画像の無い旗印はそのまま（作り直せない）
+        shutil.copy2(path, keep)
     crest = Image.open(keep).convert("RGBA")
     crest.thumbnail((168, 168), Image.LANCZOS)
     banner = Image.new("RGBA", (300, 200), (243, 239, 226, 255))

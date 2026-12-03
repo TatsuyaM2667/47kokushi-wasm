@@ -3,6 +3,7 @@
 // 効果はエンジンの event 呼び出しになり、セーブの再生にも記録される。侵攻・併合は国境が接しているときだけ。
 import type { WorldScenario } from "./scenarios";
 import { GENPEI_EVENTS } from "./history-genpei";
+import { SENGOKU_EVENTS } from "./history-sengoku";
 
 export type HistoryEffect = (
   | { type: "attack"; target: string; ratio: number }
@@ -41,7 +42,6 @@ export interface HistoryEvent {
 
 const BOTH: WorldScenario[] = ["1939", "world1939"];
 const WORLD: WorldScenario[] = ["world1939"];
-const SENGOKU: WorldScenario[] = ["sengoku"];
 
 export const HISTORY_EVENTS: HistoryEvent[] = [
   {
@@ -221,133 +221,7 @@ export const HISTORY_EVENTS: HistoryEvent[] = [
     effects: [{ type: "stability", target: "G2", delta: 15 }],
   },
   ...GENPEI_EVENTS,
-  // ---------- 戦国時代 ----------
-  {
-    id: "sengoku-okehazama", date: [1560, 5], scenarios: SENGOKU, actor: "oda", choice: "桶狭間の今川本陣を急襲する",
-    title: "桶狭間の戦い",
-    text: "5月19日、尾張へ攻め入った今川義元の本陣を、織田信長がわずかな手勢で急襲した。雨の中、義元は討ち取られた。今川家は当主を失い、松平元康は岡崎城に戻って自立する。",
-    effects: [{ type: "stability", target: "imagawa", delta: -25 }, { type: "stability", target: "oda", delta: 12 }],
-  },
-  {
-    id: "sengoku-matsudaira-independence", date: [1560, 6], scenarios: SENGOKU, actor: "matsudaira",
-    title: "松平元康の自立",
-    text: "義元の死を聞いた松平元康は、今川方が退いた岡崎城に入った。人質の身からようやく三河の主となる。",
-    effects: [{ type: "break", target: "imagawa" }, { type: "stability", target: "matsudaira", delta: 10 }],
-  },
-  {
-    id: "sengoku-norada", date: [1560, 8], scenarios: SENGOKU, actor: "azai", choice: "六角家に戦いを挑む",
-    title: "野良田の戦い",
-    text: "15歳の浅井賢政（のちの長政）が六角家の臣従から離れ、野良田で六角義賢の大軍を破った。北近江の自立が決まる。",
-    effects: [{ type: "attack", target: "rokkaku", ratio: 0.6 }],
-  },
-  {
-    id: "sengoku-etsuzan", date: [1560, 9], scenarios: SENGOKU, actor: "nagao", choice: "三国峠を越えて関東へ出陣する",
-    title: "長尾景虎の関東出兵",
-    text: "関東管領上杉憲政を奉じた長尾景虎が三国峠を越えた。関東の諸将が続々と加わり、翌春には十万ともいう大軍で小田原城を囲む。",
-    effects: [{ type: "attack", target: "hojo", ratio: 0.6 }],
-  },
-  {
-    id: "sengoku-kawanakajima", date: [1561, 9], scenarios: SENGOKU, actor: "takeda", choice: "八幡原で決戦する",
-    title: "第四次川中島の戦い",
-    text: "上杉政虎（謙信）と武田信玄が八幡原で激突した。啄木鳥戦法は見破られ、信玄の弟・信繁や山本勘助が討ち死にする激戦となった。",
-    effects: [{ type: "attack", target: "nagao", ratio: 0.5 }, { type: "stability", target: "takeda", delta: -6 }, { type: "stability", target: "nagao", delta: -6 }],
-  },
-  {
-    id: "sengoku-kiyosu", date: [1562, 1], scenarios: SENGOKU, actor: "oda", choice: "松平元康と同盟を結ぶ",
-    title: "清洲同盟",
-    text: "織田信長と松平元康が清洲城で同盟を結んだ。西の信長、東の元康が背中を預け合い、この同盟は本能寺まで20年続く。",
-    effects: [{ type: "ally", target: "matsudaira" }],
-  },
-  {
-    id: "sengoku-eiroku", date: [1565, 5], scenarios: SENGOKU, actor: "miyoshi", choice: "将軍御所を襲う",
-    title: "永禄の変",
-    text: "三好義継・三好三人衆と松永久通の軍勢が二条御所を襲い、将軍足利義輝を討った。剣豪将軍は自ら刀を振るって戦ったという。",
-    effects: [{ type: "annex", target: "ashikaga" }],
-  },
-  {
-    id: "sengoku-gassantoda", date: [1566, 11], scenarios: SENGOKU, actor: "mori", choice: "月山富田城の降伏を受け入れる",
-    title: "月山富田城の開城",
-    text: "毛利元就の長い兵糧攻めの末、尼子義久は月山富田城を開いて降った。毛利家は中国地方の覇者となる。",
-    effects: [{ type: "attack", target: "amago", ratio: 0.85 }, { type: "stability", target: "amago", delta: -25 }],
-  },
-  {
-    id: "sengoku-inabayama", date: [1567, 8], scenarios: SENGOKU, actor: "oda", choice: "稲葉山城を攻める",
-    title: "稲葉山城の戦い",
-    text: "西美濃三人衆を味方につけた信長が稲葉山城を落とし、斎藤龍興は伊勢長島へ逃れた。信長は城下を岐阜と改め、「天下布武」の印を使い始める。",
-    effects: [{ type: "attack", target: "saito", ratio: 0.85 }, { type: "stability", target: "oda", delta: 8 }],
-  },
-  {
-    id: "sengoku-oichi", date: [1567, 9], scenarios: SENGOKU, actor: "oda", choice: "妹・市を浅井長政に嫁がせる",
-    title: "織田・浅井の同盟",
-    text: "信長は妹の市を浅井長政に嫁がせ、上洛の道となる北近江と結んだ。浅井家には「朝倉を攻めない」という約束があったという。",
-    effects: [{ type: "ally", target: "azai" }],
-  },
-  {
-    id: "sengoku-joraku", date: [1568, 9], scenarios: SENGOKU, actor: "oda", choice: "足利義昭を奉じて上洛する",
-    title: "信長の上洛",
-    text: "信長は足利義昭を奉じて上洛の軍を起こし、観音寺城の六角義賢を追い、三好三人衆を畿内から退けた。義昭は第15代将軍となる。",
-    effects: [{ type: "attack", target: "rokkaku", ratio: 0.8 }, { type: "attack", target: "miyoshi", ratio: 0.5 }, { type: "stability", target: "oda", delta: 10 }],
-  },
-  {
-    id: "sengoku-suruga", date: [1568, 12], scenarios: SENGOKU, actor: "takeda", choice: "三国同盟を破って駿河へ攻め入る",
-    title: "武田信玄の駿河侵攻",
-    text: "信玄は甲相駿三国同盟を破って駿河へ攻め入り、今川氏真は掛川城へ逃れた。東からは徳川家康も遠江へ進んだ。北条氏康は怒って武田と手を切る。",
-    effects: [{ type: "break", target: "imagawa" }, { type: "break", target: "hojo" }, { type: "attack", target: "imagawa", ratio: 0.75 }],
-  },
-  {
-    id: "sengoku-kanegasaki", date: [1570, 4], scenarios: SENGOKU, actor: "azai", choice: "信長を裏切り、朝倉家に味方する",
-    title: "金ヶ崎の退き口（浅井の離反）",
-    text: "信長が越前の朝倉を攻めると、浅井長政は盟約を破って背後を突いた。信長は殿を羽柴秀吉らに任せ、朽木越えで京へ逃げ戻った。",
-    effects: [{ type: "break", target: "oda" }, { type: "attack", target: "oda", ratio: 0.4 }],
-  },
-  {
-    id: "sengoku-ishiyama", date: [1570, 9], scenarios: SENGOKU, actor: "honganji", choice: "門徒に檄を飛ばし、信長と戦う",
-    title: "石山合戦の始まり",
-    text: "本願寺顕如は諸国の門徒に檄を飛ばして信長に兵を挙げた。十年に及ぶ石山合戦の始まりである。",
-    effects: [{ type: "attack", target: "oda", ratio: 0.4 }, { type: "stability", target: "honganji", delta: 10 }],
-  },
-  {
-    id: "sengoku-mikatagahara", date: [1572, 12], scenarios: SENGOKU, actor: "takeda", choice: "西上作戦を進め、三方ヶ原で家康を討つ",
-    title: "三方ヶ原の戦い",
-    text: "信長包囲網に応じて西へ進んだ信玄は、浜松城から誘い出した徳川家康を三方ヶ原で大破した。",
-    effects: [{ type: "attack", target: "matsudaira", ratio: 0.7 }, { type: "stability", target: "matsudaira", delta: -10 }],
-  },
-  {
-    id: "sengoku-shingen-death", date: [1573, 4], scenarios: SENGOKU, actor: "takeda",
-    title: "武田信玄の死",
-    text: "西上の途中、信玄は病が重くなり信濃駒場で没した。「三年は喪を秘せ」と遺言したという。",
-    effects: [{ type: "stability", target: "takeda", delta: -20 }],
-  },
-  {
-    id: "sengoku-asakura-azai", date: [1573, 8], scenarios: SENGOKU, actor: "oda", choice: "朝倉・浅井を滅ぼす",
-    title: "一乗谷と小谷城の落城",
-    text: "信長は朝倉義景を一乗谷まで追って滅ぼし、返す刀で小谷城の浅井長政を攻め落とした。市と三人の娘は救い出された。",
-    effects: [{ type: "attack", target: "asakura", ratio: 0.85 }, { type: "attack", target: "azai", ratio: 0.85 }],
-  },
-  {
-    id: "sengoku-nagashino", date: [1575, 5], scenarios: SENGOKU, actor: "oda", choice: "設楽原で武田勢を迎え撃つ",
-    title: "長篠の戦い",
-    text: "織田・徳川の連合軍は設楽原に馬防柵を築き、攻め寄せた武田勝頼の軍を鉄砲で迎え撃った。武田家は多くの重臣を失う。",
-    effects: [{ type: "attack", target: "takeda", ratio: 0.6 }, { type: "stability", target: "takeda", delta: -20 }],
-  },
-  {
-    id: "sengoku-kenshin-death", date: [1578, 3], scenarios: SENGOKU, actor: "nagao",
-    title: "上杉謙信の死",
-    text: "関東への出陣を前に、謙信は春日山城で倒れ急死した。二人の養子が家督を争う御館の乱が始まる。",
-    effects: [{ type: "stability", target: "nagao", delta: -25 }],
-  },
-  {
-    id: "sengoku-koshu", date: [1582, 3], scenarios: SENGOKU, actor: "oda", choice: "甲州征伐を発する",
-    title: "甲州征伐",
-    text: "木曾義昌の寝返りを機に、織田信忠の軍が信濃・甲斐へ攻め入った。武田勝頼は天目山で自害し、武田家は滅んだ。",
-    effects: [{ type: "attack", target: "takeda", ratio: 0.9 }, { type: "stability", target: "takeda", delta: -30 }],
-  },
-  {
-    id: "sengoku-honnoji", date: [1582, 6], scenarios: SENGOKU, actor: "oda",
-    title: "本能寺の変",
-    text: "6月2日未明、明智光秀が京の本能寺を囲んだ。「是非に及ばず」。天下統一を目前にして、織田信長は炎の中に消えた。",
-    effects: [{ type: "stability", target: "oda", delta: -35 }],
-  },
+  ...SENGOKU_EVENTS,
 ];
 
 /** エンジンの event 呼び出し（kind 1=侵攻 2=併合 3=士気 4=同盟 5=約束の破棄 6=本拠を移す 7=町を渡す・挙兵 8=寝返り 9=陣営に加わる） */
