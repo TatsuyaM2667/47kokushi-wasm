@@ -16,7 +16,14 @@ const SCENARIOS = {
     file: `medieval-${y}`, cities: "europe", start: [y, 1], typhoon: -91, terrain: 0.01, win: "欧州統一！ 欧州をひとつの王冠のもとにまとめた。",
     words: { capital: "首都", election: "諸侯会議" },
   }])),
+  // 日本の歴史（scripts/build-japan-history.mjs が作るデータ。町＝市区町村、勢力＝大名・武家）
+  genpei: { file: "japan-genpei", cities: null, start: [1180, 10], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 武家の棟梁として日本をひとつにまとめた。",
+    words: { capital: "本拠", election: "評定", town: "郷" }, regionNames: "japan" },
+  sengoku: { file: "japan-sengoku", cities: null, start: [1560, 5], typhoon: 33.8, terrain: 0.05, win: "天下統一！ 戦国の世を終わらせた。",
+    words: { capital: "居城", election: "評定", town: "郷" }, regionNames: "japan" },
 };
+// 日本の地方（scripts/kuni.mjs の KUNI_REGION と同じ順）
+const JAPAN_REGIONS = ["", "畿内", "東海", "関東", "東山", "奥羽", "北陸", "山陰", "山陽", "南海", "西海", "蝦夷", "琉球"];
 
 // 首都の位置で大まかな地域に分ける（地域を丸ごと押さえると行動力が増える）
 const REGION_NAMES = ["", "北米", "中南米", "西欧", "北欧", "東欧", "南欧", "中東", "北アフリカ", "南アフリカ", "南アジア", "東アジア", "東南アジア", "中央アジア", "オセアニア"];
@@ -103,9 +110,9 @@ function build(id, cfg) {
   }
   const seaEdges = [...sea].map((k) => k.split(",").map(Number));
 
-  // 人口（万人）：州の基礎人口＋近くの都市（Natural Earth）
-  const pop = provinces.map((_, i) => 3 + hash(i + 1) * 4);
-  const cities = JSON.parse(fs.readFileSync(`public/data/cities-${cfg.cities}.json`, "utf8")).cities;
+  // 人口（万人）：データにあればそれ、無ければ州の基礎人口＋近くの都市（Natural Earth）
+  const pop = provinces.map((p, i) => p.pop ?? 3 + hash(i + 1) * 4);
+  const cities = cfg.cities ? JSON.parse(fs.readFileSync(`public/data/cities-${cfg.cities}.json`, "utf8")).cities : [];
   for (const [lon, lat, p] of cities) {
     let best = -1, bd = Infinity;
     for (let i = 0; i < provinces.length; i++) {
@@ -125,7 +132,8 @@ function build(id, cfg) {
   for (const c of capital) pop[c] += 15;
   const factionPop = countries.map(() => 0);
   provinces.forEach((_, i) => (factionPop[owner[i] - 1] += pop[i]));
-  const regions = countries.map((c, i) => regionOf(pos[capital[i]] ?? c.capital));
+  const regions = countries.map((c, i) => c.region ?? regionOf(pos[capital[i]] ?? c.capital));
+  const regionNames = cfg.regionNames === "japan" ? JAPAN_REGIONS : REGION_NAMES;
   // 難しさ：小さい国ほど★が多い
   const stars = factionPop.map((p) => (p > 2000 ? 1 : p > 600 ? 2 : p > 200 ? 3 : p > 60 ? 4 : 5));
   const naval = countries.map((_, i) => i + 1).filter((f) => ports.filter((p, j) => p && owner[j] === f).length >= 6);
@@ -174,18 +182,18 @@ export const PREF_NAMES: string[] = ${q(countries.map((c) => c.nameJa || c.name)
 export const STARS: i32[] = ${arr(stars)};
 export const NAVAL: i32[] = ${arr(naval)};
 export const REGIONS: i32[] = ${arr(regions)};
-export const REGION_NAMES: string[] = ${q(REGION_NAMES)};
+export const REGION_NAMES: string[] = ${q(regionNames)};
 export const LAND_PAIRS: i32[] = ${arr(pairSet(landEdges))};
 export const SEA_PAIRS: i32[] = ${arr(pairSet(seaEdges))};
 export const START_YEAR: i32 = ${cfg.start[0]};
 export const START_MONTH: i32 = ${cfg.start[1]};
 export const TYPHOON_LAT: f64 = ${cfg.typhoon};
 export const TERRAIN_SCALE: f64 = ${cfg.terrain};
-export const WORD_TOWN: string = "地域";
-export const WORD_CAPITAL: string = "首都";
+export const WORD_TOWN: string = ${q(cfg.words?.town ?? "地域")};
+export const WORD_CAPITAL: string = ${q(cfg.words?.capital ?? "首都")};
 export const WORD_ELECTION: string = ${q(cfg.words?.election ?? "総選挙")};
 export const WIN_TEXT: string = ${q(cfg.win)};
-export const PICKED_TEXT: string = "国を選んだ。月を進めて覇権を目指そう。";
+export const PICKED_TEXT: string = ${q(cfg.regionNames === "japan" ? "家を選んだ。月を進めて天下を目指そう。" : "国を選んだ。月を進めて覇権を目指そう。")};
 export const INITIAL_OWNER: i32[] = ${arr(owner)};
 export const INITIAL_IDEOLOGY: i32[] = ${arr(ideology)};
 export function seedRelations(rel: (a: i32, b: i32, d: i32) => void, treaty: (a: i32, b: i32, bit: i32, months: i32) => void): void {

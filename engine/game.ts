@@ -470,25 +470,32 @@ function recount(): void {
   }
 }
 
-function apFor(f: Faction): i32 {
-  let ap = 3 + <i32>Math.floor(f.pop / 120.0) + <i32>Math.floor(<f64>f.towns / 30.0);
-  if (f.chaos > 0) ap = <i32>Math.floor(<f64>ap / 2.0);
-  // 地方を丸ごと押さえていれば行動力+1（最大2）。県ごとの持ち主（混在なら-1）を1回の走査で求める
+/** 地方ごとの持ち主（全県を一つの勢力が持っていればその番号、混在や空きなら -1） */
+function regionOwners(): Int32Array {
   let prefOwner = new Int32Array(PREF_COUNT + 1);
   for (let i = 0; i < game.towns.length; i++) {
     let t = game.towns[i];
     if (prefOwner[t.pref] == 0) prefOwner[t.pref] = t.owner;
     else if (prefOwner[t.pref] != t.owner) prefOwner[t.pref] = -1;
   }
-  let regions: i32[] = [];
+  let ro = new Int32Array(REGION_NAMES.length);
+  for (let r = 0; r < ro.length; r++) ro[r] = -2; // まだ見ていない
   for (let p = 1; p <= PREF_COUNT; p++) {
     let r = region(p);
-    if (r == 0 || REGION_NAMES[r].length == 0 || regions.indexOf(r) >= 0) continue;
-    let all = true;
-    for (let q = 1; q <= PREF_COUNT; q++) if (region(q) == r && prefOwner[q] != f.id) all = false;
-    if (all) regions.push(r);
+    if (r == 0 || REGION_NAMES[r].length == 0) continue;
+    let o = prefOwner[p] > 0 ? prefOwner[p] : -1;
+    ro[r] = ro[r] == -2 || ro[r] == o ? o : -1;
   }
-  ap += clampI(regions.length, 0, 2);
+  return ro;
+}
+
+function apFor(f: Faction, ro: Int32Array = regionOwners()): i32 {
+  let ap = 3 + <i32>Math.floor(f.pop / 120.0) + <i32>Math.floor(<f64>f.towns / 30.0);
+  if (f.chaos > 0) ap = <i32>Math.floor(<f64>ap / 2.0);
+  // 地方を丸ごと押さえていれば行動力+1（最大2）
+  let n = 0;
+  for (let r = 1; r < ro.length; r++) if (ro[r] == f.id) n++;
+  ap += clampI(n, 0, 2);
   return clampI(ap, 2, 12);
 }
 
@@ -561,11 +568,13 @@ export function month(): i32 {
   return ((game.turn + START_MONTH - 1) % 12) + 1;
 }
 
-export function estimate(from: i32, to: i32, troops: i32): string {
-  if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length) return "{\"ok\":0}";
+let estAtk = 0.0;
+let estDef = 0.0;
+
+/** 攻めと守りの強さを estAtk・estDef に入れ、勝つ見込み（0〜1）を返す。CPU は文字列を経ずにこれを使う */
+function estimateOdds(from: i32, to: i32, troops: i32, link: i32): f64 {
   let a = town(from);
   let b = town(to);
-  let link = reach(from, to);
   let f = faction(a.owner);
   let df = faction(b.owner);
   let sent = clampI(troops, 0, a.troops);
@@ -577,7 +586,18 @@ export function estimate(from: i32, to: i32, troops: i32): string {
   let def = <f64>b.troops * (1.0 + <f64>b.castle * 0.25) * moraleFactor(b.morale)
     * (b.fortify > 0 ? 1.0 + <f64>b.fortify * 0.25 : 1.0)
     * (b.supplyCut == 1 ? 0.85 : 1.0) * airFactor(df, b.troops) * defenseMod(df);
-  let odds = clamp(atk / (atk + def + 1.0), 0.02, 0.98);
+  estAtk = atk;
+  estDef = def;
+  return clamp(atk / (atk + def + 1.0), 0.02, 0.98);
+}
+
+export function estimate(from: i32, to: i32, troops: i32): string {
+  if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length) return "{\"ok\":0}";
+  let a = town(from);
+  let link = reach(from, to);
+  let odds = estimateOdds(from, to, troops, link);
+  let atk = estAtk;
+  let def = estDef;
   let label = "不利";
   if (odds >= 0.8) label = "ほぼ確実";
   else if (odds >= 0.65) label = "大勝";
@@ -1231,18 +1251,29 @@ function resolveBattles(): string {
 function supplyUpdate(): void {
   let n = game.towns.length;
   let depth = new Int32Array(n);
+  // 持ち主ごとの町の一覧（勢力ごとに全町を走査しないように）
+  let start = new Int32Array(PREF_COUNT + 2);
   for (let i = 0; i < n; i++) {
     game.towns[i].supplyCut = 0;
     depth[i] = -1;
+    start[game.towns[i].owner + 1]++;
   }
+  for (let f = 1; f <= PREF_COUNT + 1; f++) start[f] += start[f - 1];
+  let fill = new Int32Array(PREF_COUNT + 1);
+  let byOwner = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    let o = game.towns[i].owner;
+    byOwner[start[o] + fill[o]++] = i;
+  }
+  let queue: i32[] = [];
   for (let fid = 1; fid <= PREF_COUNT; fid++) {
     let f = faction(fid);
     if (f.alive == 0 || f.towns == 0) continue;
     // 多始点BFS：depth に「残り何歩届くか」を入れる
-    let queue: i32[] = [];
-    for (let i = 0; i < n; i++) {
+    queue.length = 0;
+    for (let k = start[fid]; k < start[fid + 1]; k++) {
+      let i = byOwner[k];
       let t = game.towns[i];
-      if (t.owner != fid) continue;
       if (i == f.capitalTown) { depth[i] = 9999; queue.push(i); }
       else if (t.hub == 1) { depth[i] = 3 + t.infra * 2; queue.push(i); }
     }
@@ -1258,9 +1289,9 @@ function supplyUpdate(): void {
         queue.push(next);
       }
     }
-    for (let i = 0; i < n; i++) {
-      let t = game.towns[i];
-      if (t.owner == fid && depth[i] < 0) t.supplyCut = 1;
+    for (let k = start[fid]; k < start[fid + 1]; k++) {
+      let i = byOwner[k];
+      if (depth[i] < 0) game.towns[i].supplyCut = 1;
     }
   }
 }
@@ -1386,6 +1417,8 @@ function cpuTurn(): void {
   // 勢力ごとの総兵力は一度だけ数える（相手選びで何度も使う）
   let totals = new Int32Array(PREF_COUNT + 1);
   for (let i = 0; i < game.towns.length; i++) totals[game.towns[i].owner] += game.towns[i].troops;
+  // CPU の手番では町の持ち主は変わらない（出陣は月末に決着）ので地方の持ち主は一度だけ求める
+  let ro = regionOwners();
   for (let fid = 1; fid <= PREF_COUNT; fid++) {
     if (fid == game.player) continue;
     let f = faction(fid);
@@ -1395,7 +1428,7 @@ function cpuTurn(): void {
     let front = frontTowns(fid);
     chooseWarTarget(fid, front, totals);
     reinforceFront(fid, own, front);
-    let ap = clampI(apFor(f), 1, 6);
+    let ap = clampI(apFor(f, ro), 1, 6);
     let attacks = 0;
     // 好戦的・野心家は月に2回まで攻める
     let maxAttacks = f.personality == 0 || f.personality == 4 ? 2 : 1;
@@ -1417,14 +1450,10 @@ function cpuTurn(): void {
         if (game.turn < 18 && b.owner == game.player) continue;
         let sent = <i32>(<f64>tw.troops * 0.75);
         if (sent < 800) continue;
-        let est = estimate(t, j, sent);
-        let p = est.indexOf("\"odds\":\"");
-        if (p < 0) continue;
-        let s = est.substring(p + 8);
-        let e = s.indexOf("\"");
-        if (e < 0) continue;
+        // 表示と同じく百分率の小数1桁に丸める（以前の文字列経由と同じ値。セーブの再生がずれないように）
+        let pct = Math.round(estimateOdds(t, j, sent, reach(t, j)) * 100.0 * 10.0) / 10.0;
         // 狙っている勢力の町を優先する
-        let odds = <f64>parseFloat(s.substring(0, e)) / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0);
+        let odds = pct / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0);
         if (odds > bestOdds) { bestOdds = odds; bestTarget = j; }
       }
       // 狙っている勢力には隣の自領から兵を集めてから攻める（兵力の集中）
@@ -1667,7 +1696,15 @@ function f64Array(nums: f64[]): string {
   return "[" + parts.join(",") + "]";
 }
 
+let quietMode = false;
+
+/** セーブの再生中は画面用の JSON を作らない（最後に1回だけ作る） */
+export function setQuiet(on: bool): void {
+  quietMode = on;
+}
+
 export function snapshot(): string {
+  if (quietMode) return "{}";
   let s = "{";
   s = field(s, "v", "1", false);
   s = field(s, "seed", game.seed.toString(), true);
@@ -1831,6 +1868,14 @@ export function historyEvent(kind: i32, actor: i32, target: i32, value: i32): st
   }
   if (target < 1 || target > PREF_COUNT || target == actor || faction(target).alive == 0) return snapshot();
   let e = faction(target);
+  if (kind == 5) {
+    // 同盟・約束の破棄（史実の手切れ）
+    game.treaty[idx(actor, target)] = 0;
+    game.treaty[idx(target, actor)] = 0;
+    adjustRel(actor, target, -40);
+    addNews(3, f.name + "が" + e.name + "との約束を破った。");
+    return snapshot();
+  }
   if (kind == 4) {
     adjustRel(actor, target, 40);
     setTreaty(actor, target, 1, 120);

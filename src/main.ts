@@ -5,7 +5,7 @@ import type { TileMode } from "./map";
 import { War3D } from "./war3d";
 import { handleAudioInput, play, renderAudioSettings } from "./audio";
 import type { Theater } from "./war3d";
-import { isMedieval, loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
+import { isJapanHistory, isMedieval, isPreModern, loadScenario, type ScenarioData, type WorldScenario } from "./scenarios";
 import { dueEvents, eventCalls, type HistoryEvent } from "./history";
 import { treatiesOf } from "./treaties";
 import { animate } from "animejs";
@@ -137,6 +137,9 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
   { id: "world1939", title: "世界大戦前夜", date: "1939年9月1日", lead: "植民地帝国の時代の全世界。英仏の植民地、大日本帝国、満洲国、中華民国まで。" },
   { id: "worldmodern", title: "現代世界", date: "現在", lead: "今日の全世界の国と州。" },
   // 中世・近世ヨーロッパ（題と説明は scripts/build-medieval.mjs の STAGES と同じ）
+  // 日本の歴史（題と説明は scripts/build-japan-history.mjs の STAGES と同じ）
+  { id: "genpei", title: "源平合戦", date: "1180年（治承4年）10月", lead: "以仁王の令旨から半年。頼朝は鎌倉に入り、甲斐源氏と義仲も兵を挙げた。福原の平家、平泉の奥州藤原氏、院宣を下す後白河法皇。" },
+  { id: "sengoku", title: "戦国時代", date: "1560年（永禄3年）5月", lead: "桶狭間の戦いの直前。織田信長、今川義元、武田信玄、長尾景虎、三好長慶、毛利元就、将軍足利義輝。60の家と家紋。" },
   { id: "m1000", title: "ビザンツ帝国の最盛期", date: "1000年", lead: "バシレイオス2世のビザンツ帝国とオットー3世の神聖ローマ帝国。キエフ・ルーシ、後ウマイヤ朝、第一次ブルガリア帝国。" },
   { id: "m1200", title: "十字軍の時代", date: "1200年", lead: "第4回十字軍の前夜。シュタウフェン朝とヴェルフ家が争う帝国、アンジュー帝国、ルーシ諸公国、シチリア王国。" },
   { id: "m1400", title: "百年戦争とオスマンの台頭", date: "1400年", lead: "縮んだビザンツにオスマン朝とティムール朝が迫る。カルマル同盟、ポーランド＝リトアニア、ドイツ騎士団、ブルゴーニュ公国。" },
@@ -146,6 +149,7 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
 ];
 /** シナリオ選びの札に出す旗（すべて同梱のファイル） */
 const SCENARIO_EMBLEMS: Partial<Record<Scenario, string>> = {
+  genpei: "flags/kamon/sasa-rindo.png", sengoku: "flags/kamon/oda-emblem.png",
   "1939": "flags/Flag_of_Poland_1928_1980.svg", modern: "flags/iso-EU.svg", world1939: "flags/iso-UN.svg", worldmodern: "flags/iso-UN.svg",
   m1000: "flags/tpl/Golden_Greek_cross_and_discs_of_the_Byzantine_Empire.png", m1200: "flags/tpl/War_flag_of_the_Holy_Roman_Empire_1200_1350.png",
   m1400: "flags/tpl/Flag_of_Ottoman_Empire_1499_1517.png", m1530: "flags/tpl/Banner_of_Charles_V_as_Holy_Roman_Emperor.png",
@@ -173,6 +177,7 @@ interface Realm {
 }
 const JAPAN_WORDS: Realm["words"] = { unit: "県", town: "町", towns: "市町村", capital: "県庁", election: "知事選", start: "この県で始める", official: "知事として天下を目指す" };
 const MEDIEVAL_WORDS: Realm["words"] = { unit: "国", town: "地域", towns: "地域", capital: "首都", election: "諸侯会議", start: "この国で始める", official: "君主として欧州の覇権を目指す" };
+const JAPAN_HISTORY_WORDS: Realm["words"] = { unit: "家", town: "郷", towns: "郷", capital: "居城", election: "評定", start: "この家で始める", official: "大名として天下統一を目指す" };
 const WORLD_WORDS: Realm["words"] = { unit: "国", town: "地域", towns: "地域", capital: "首都", election: "総選挙", start: "この国で始める", official: "国の指導者として覇権を目指す" };
 
 function japanRealm(startTowns: number[]): Realm {
@@ -198,7 +203,7 @@ async function loadRealm(id: Scenario): Promise<Realm> {
     id, names: data.countries.map((c) => c.nameJa || c.name), flags: data.countries.map((c) => c.flag),
     stars: startTowns.map((n) => (n > 120 ? 1 : n > 40 ? 2 : n > 15 ? 3 : n > 5 ? 4 : 5)),
     playable: data.countries.map((_, i) => i + 1).filter((f) => startTowns[f - 1] > 0), startTowns,
-    ids: data.countries.map((c) => c.id), data, words: isMedieval(id) ? MEDIEVAL_WORDS : WORLD_WORDS,
+    ids: data.countries.map((c) => c.id), data, words: isJapanHistory(id) ? JAPAN_HISTORY_WORDS : isMedieval(id) ? MEDIEVAL_WORDS : WORLD_WORDS,
   };
 }
 
@@ -233,6 +238,24 @@ let selectedLength = 1;
 let selectedDifficulty = 1;
 let leftTab = "news";
 let attackFrom = -1;
+/** 兵を移す行き先を地図で選んでいる間の、移す元と兵の数 */
+let movePick: { from: number; amount: number } | null = null;
+const pickBanner = document.createElement("div");
+pickBanner.className = "pick-banner hidden";
+function setMovePick(next: { from: number; amount: number } | null): void {
+  movePick = next;
+  if (next) {
+    pickBanner.textContent = `${snap.towns[next.from]?.n ?? ""}から${NUM(next.amount)}兵を移す。地図で行き先の自領をクリック（Esc で取り消し）`;
+    document.getElementById("map")?.append(pickBanner);
+  }
+  pickBanner.classList.toggle("hidden", !next);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && movePick) {
+    setMovePick(null);
+    renderAll();
+  }
+});
 let attackTroops = 0;
 let lastResult = 0;
 let townsByPref = new Map<number, TownView[]>();
@@ -301,9 +324,16 @@ const MEDIEVAL_IDEOLOGIES = [
   { ...IDEOLOGIES[2], name: "絶対王政" },
   { ...IDEOLOGIES[3], name: "神権政治" },
 ];
-const ideologies = () => (isMedieval(realm.id) ? MEDIEVAL_IDEOLOGIES : IDEOLOGIES);
+// 源平・戦国の日本では当時の政体の呼び名で
+const JAPAN_HISTORY_IDEOLOGIES = [
+  { ...IDEOLOGIES[0], name: "公家・朝廷" },
+  { ...IDEOLOGIES[1], name: "武家（守護・御家人）" },
+  { ...IDEOLOGIES[2], name: "戦国大名" },
+  { ...IDEOLOGIES[3], name: "寺社・一揆" },
+];
+const ideologies = () => (isJapanHistory(realm.id) ? JAPAN_HISTORY_IDEOLOGIES : isMedieval(realm.id) ? MEDIEVAL_IDEOLOGIES : IDEOLOGIES);
 /** 航空（飛行機）は中世では騎兵として見せる */
-const AIR = () => (isMedieval(realm.id) ? "騎兵" : "航空");
+const AIR = () => (isPreModern(realm.id) ? "騎兵" : "航空");
 const TECHS = [
   { name: "歩兵装備", note: "攻め +8%/段階" },
   { name: "要塞", note: "守り +8%/段階" },
@@ -324,6 +354,10 @@ function adjacentTown(a: TownView, b: TownView): boolean {
 // ---------- 戦域 ----------
 function worldTheater(r: Realm): Theater {
   const topology = r.data?.topology as Theater["topology"];
+  if (isJapanHistory(r.id)) {
+    // 源平・戦国：日本の地形に、当時の勢力で塗った市区町村。鉄道・近代の街並み・飛行機は無し
+    return { ...JAPAN_THEATER, id: r.id, topology, routes: undefined, medieval: true };
+  }
   if (isMedieval(r.id)) {
     // 中世・近世：鉄道・近代都市・旅客機は無し。地形は欧州と同じ
     return { id: r.id, topology, center: [15, 50], scale: 2, home: [13, 50, 92], maxDistance: 240, unitBase: 0.16, dem: "data/dem-europe.json", demExag: 6, medieval: true };
@@ -364,7 +398,7 @@ async function ensureTheater(target: Scenario): Promise<void> {
     // 世界の名所（欧州は範囲内のものだけ）
     const sites = await fetch(new URL("data/landmarks-world.json", document.baseURI)).then((r) => (r.ok ? r.json() : { items: [] })) as { items: [number, number, number, string, number][] };
     // 中世・近世は近代の名所（エッフェル塔など）を出さない
-    war.setSites(isMedieval(target) ? [] : sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
+    war.setSites(isPreModern(target) ? [] : sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
   }
   await war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
   war.setPrefLabels(realm.names.map((_, i) => prefLabel(i + 1)));
@@ -816,16 +850,15 @@ function renderRight(): void {
         </div>
         <p class="hint">補給は県庁と補給拠点から自領を伝って届く。届かない町は兵糧が尽きて毎月兵が減り、守りも攻めも弱まる。</p></div>
       <div class="panel-section"><h3>兵を移す<small>行動力1</small></h3>
-        <label class="field">行き先<select id="moveTo">${snap.towns.filter((x) => x.o === snap.player && x.id !== t.id)
-          .sort((a, b) => Number(b.tr < 1000) - Number(a.tr < 1000) || a.n.localeCompare(b.n, "ja"))
-          .map((x) => `<option value="${x.id}">${html(x.n)}（${NUM(x.tr)}兵）</option>`).join("")}</select></label>
         <div class="row"><span>兵</span><input id="moveRange" class="grow" type="range" min="100" max="${Math.max(100, t.tr)}" step="100" value="${Math.max(100, Math.floor(t.tr / 2 / 100) * 100)}" />
           <b id="moveValue">${NUM(Math.max(100, Math.floor(t.tr / 2 / 100) * 100))}</b></div>
-        <button class="grow" data-action="moveTroops" data-from="${t.id}">移動する</button></div>
+        ${movePick?.from === t.id
+          ? `<button class="grow" data-action="moveCancel">行き先選びをやめる</button><p class="hint">地図で行き先の自領をクリック（Esc で取り消し）</p>`
+          : `<button class="primary grow" data-action="movePick" data-from="${t.id}">${icon("map")}地図で行き先を選ぶ</button>`}</div>
       <div class="panel-section"><h3>調達・${AIR()}<small>行動力1</small></h3>
         <div class="command-grid">
           ${commandButton("武器 +20", "装備を補充", 16, 4, 0)}
-          ${commandButton(isMedieval(realm.id) ? "騎兵 +3" : "戦闘機 +3", `${AIR()}を補充`, 16, 3, 1)}
+          ${commandButton(isPreModern(realm.id) ? "騎兵 +3" : "戦闘機 +3", `${AIR()}を補充`, 16, 3, 1)}
           ${snap.self.airTech < 3
             ? commandButton(`${AIR()}技術 T${snap.self.airTech + 1}`, `予算 ${(snap.self.airTech + 1) * 45}`, 17, snap.self.airTech + 1)
             : `<button class="cmd" disabled>航空技術 最高<small>T3</small></button>`}
@@ -1004,6 +1037,7 @@ async function showCredits(): Promise<void> {
       <li>日本：国土交通省 国土数値情報 行政区域データ（N03、CC BY 4.0）。人口は総務省 国勢調査（machi-report 整理）。</li>
       <li>欧州 1939年：CShapes 2.0（Schvitz, Rüegger, Girardin, Cederman, Weidmann, Gleditsch, CC BY-NC-SA 4.0）。オストマルク、ベーメン・メーレン保護領、スロバキア、カルパト・ウクライナ、メーメル地方の帰属は1939年9月1日時点に合わせて分割。この派生データも CC BY-NC-SA 4.0。</li>
       <li>欧州の州と現代の国境：Natural Earth 10m（パブリックドメイン）。</li>
+      <li>源平合戦・戦国時代：市区町村を令制国に振り分け、国ごとに当時の勢力へ割り当てた近似（国の中の細かい支配は省略）。家紋は Wikimedia Commons。見つからない家は架空の旗印（名前の一字）。</li>
       <li>中世・近世ヨーロッパの国境：aourednik/historical-basemaps（GPL-3.0）。神聖ローマ帝国の諸侯への分割は近似。史料の旗が見つからない国は架空の紋章旗（自動生成）。</li>
       <li>欧州・世界の地形：Mapzen Terrain Tiles（SRTM, GMTED2010, ETOPO1 ほか）。都市・鉄道：Natural Earth 10m（パブリックドメイン）。全国の名所：国土数値情報 観光資源 P12-14（国土交通省）。</li>
       <li>日本の地形：国土地理院 標高タイル（DEM）。鉄道（JR在来線・新幹線）：国土数値情報 鉄道データ N02-23（国土交通省、CC BY 4.0）。</li>
@@ -1302,12 +1336,14 @@ async function handleAction(action: string, el: Element): Promise<void> {
     case "cmd":
       apply(engine.cmd(attr("data-kind"), attr("data-a"), attr("data-b"), 0));
       break;
-    case "moveTroops": {
-      const to = Number(document.querySelector<HTMLSelectElement>("#moveTo")?.value ?? -1);
-      const amount = Number(document.querySelector<HTMLInputElement>("#moveRange")?.value ?? 0);
-      if (to >= 0) apply(engine.cmd(9, attr("data-from"), to, amount));
+    case "movePick":
+      setMovePick({ from: attr("data-from"), amount: Number(document.querySelector<HTMLInputElement>("#moveRange")?.value ?? 0) });
+      renderAll();
       break;
-    }
+    case "moveCancel":
+      setMovePick(null);
+      renderAll();
+      break;
     case "attack":
       apply(engine.cmd(8, attackFrom, selectedTown, attackTroops));
       break;
@@ -1396,6 +1432,20 @@ async function handleAction(action: string, el: Element): Promise<void> {
 async function main(): Promise<void> {
   war = new War3D("map", {
     onTown: (id) => {
+      // 兵の移動先を地図で選んでいるとき
+      if (movePick) {
+        const town = snap?.towns[id];
+        if (!town || town.o !== snap.player || id === movePick.from) {
+          pickBanner.textContent = "自領のほかの町を選んでほしい（Esc で取り消し）";
+          return;
+        }
+        const { from, amount } = movePick;
+        setMovePick(null);
+        selectedTown = id;
+        selectedPref = town.p;
+        apply(engine.cmd(9, from, id, amount));
+        return;
+      }
       selectedTown = id;
       const town = snap?.towns[id];
       if (town) selectedPref = town.p;

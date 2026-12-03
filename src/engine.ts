@@ -10,6 +10,7 @@ interface WasmExports extends WebAssembly.Exports {
   adj(from: number, to: number): number;
   reachable(from: number, to: number): number;
   event(kind: number, actor: number, target: number, value: number): number;
+  quiet(on: number): void;
 }
 
 const SAVE_KEY = "47kokushi-wasm-save-v1";
@@ -139,11 +140,18 @@ export class GameEngine {
     this.setup = data.setup;
     this.calls = data.calls.slice();
     this.recording = false;
-    let snap = this.invoke("boot", this.setup);
-    for (const call of this.calls) {
-      snap = call.name === "nextMonth" ? this.invoke("nextMonth", []) : this.invoke(call.name, call.args);
+    // 途中の月の画面データは作らない（作って捨てるのが再生の大半の時間だった）
+    this.exports.quiet(1);
+    try {
+      this.exports.boot(...this.setup);
+      for (const call of this.calls) {
+        if (call.name === "nextMonth") this.exports.nextMonth();
+        else this.exports[call.name](...call.args);
+      }
+    } finally {
+      this.exports.quiet(0);
+      this.recording = true;
     }
-    this.recording = true;
-    return snap;
+    return this.invoke("state", []);
   }
 }

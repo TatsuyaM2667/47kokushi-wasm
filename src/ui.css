@@ -660,3 +660,23 @@ input[type="range"] { accent-color: var(--brass); box-shadow: none; background: 
 @media (prefers-reduced-motion: reduce) {
   .title-backdrop, .title-flags { animation: none; }
 }
+
+/* 兵の移動先を地図で選んでいる間の案内 */
+.pick-banner {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  transform: translateX(-50%);
+  z-index: var(--z-map-ui);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  pointer-events: none;
+  background: linear-gradient(180deg, #3a2a12, #1d150a);
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--brass-hi), 0 6px 16px rgba(0, 0, 0, 0.6);
+  color: var(--brass-hi);
+  font-size: 13px;
+  animation: pick-pulse 1.4s ease-in-out infinite;
+}
+.pick-banner.hidden { display: none; }
+@keyframes pick-pulse { 50% { box-shadow: 0 0 0 1px var(--brass-hi), 0 0 18px rgba(255, 200, 90, 0.55); } }

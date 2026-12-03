@@ -36,6 +36,48 @@ const SCENARIO_TREATIES: Record<string, ScenarioTreaties> = {
     ],
     wars: [["RUS", "UKR", "ロシア・ウクライナ戦争"]],
   },
+  // 源平合戦（1180年10月、頼朝が鎌倉に入った直後）。id は scripts/build-japan-history.mjs の勢力 id
+  genpei: {
+    frames: [
+      { name: "以仁王の令旨に応じた源氏（頼朝・甲斐源氏）", members: ["yoritomo", "kai-genji"] },
+      { name: "平家一門と平家方の武士", members: ["taira", "ashikaga-toshitsuna", "jo"] },
+      { name: "佐竹氏と平家（平家方の常陸源氏）", members: ["taira", "satake"], kind: "friendship" },
+      { name: "同じ源氏（頼朝と義仲、のち対立）", members: ["yoritomo", "yoshinaka"], kind: "friendship" },
+    ],
+    wars: [
+      ["yoritomo", "taira", "治承・寿永の乱"],
+      ["kai-genji", "taira", "富士川の戦い"],
+      ["yoshinaka", "taira", "義仲の挙兵（市原の戦い）"],
+      ["kofukuji", "taira", "南都の反平家"],
+      ["yoritomo", "satake", "金砂城の戦い前夜"],
+      ["kikuchi", "taira", "鎮西の反乱"],
+      ["kono", "taira", "伊予の反乱"],
+    ],
+  },
+  // 戦国時代（1560年5月、桶狭間の戦いの直前）
+  sengoku: {
+    frames: [
+      { name: "甲相駿三国同盟", members: ["takeda", "hojo", "imagawa"] },
+      { name: "今川家と松平家（主従）", members: ["imagawa", "matsudaira"] },
+      { name: "浅井・朝倉の盟約", members: ["azai", "asakura"] },
+      { name: "三好長慶と将軍足利義輝の和睦（永禄元年）", members: ["miyoshi", "ashikaga"], months: 60 },
+      { name: "関東管領方（長尾景虎と上野の国衆）", members: ["nagao", "nagano"] },
+      { name: "毛利・大友の和議（のち破綻）", members: ["mori", "otomo"], kind: "pact", months: 12 },
+    ],
+    wars: [
+      ["oda", "imagawa", "桶狭間の戦い前夜（尾張侵攻）"],
+      ["oda", "saito", "美濃攻め"],
+      ["takeda", "nagao", "川中島の戦い"],
+      ["hojo", "satomi", "房総の争い"],
+      ["hojo", "nagano", "上野をめぐる争い"],
+      ["mori", "amago", "石見銀山の争奪"],
+      ["shimazu", "ito", "日向・大隅の争い"],
+      ["honganji", "asakura", "加賀一向一揆と朝倉家"],
+      ["miyoshi", "hatakeyama", "河内攻め"],
+      ["miyoshi", "tsutsui", "大和攻め（松永久秀）"],
+      ["ryuzoji", "otomo", "肥前の争い"],
+    ],
+  },
   m1000: {
     frames: [{ name: "帝国の諸侯（オットー朝の神聖ローマ帝国）", members: ["holy-roman-empire", "duchy-of-bavaria", "duchy-of-swabia", "duchy-of-franconia", "duchy-of-lorraine", "duchy-of-carinthia", "papal-states"], months: 36 }],
     wars: [["byzantine-empire", "bulgar-khanate", "ビザンツ・ブルガリア戦争"], ["caliphate-of-cordoba", "leon", "レコンキスタ"], ["caliphate-of-cordoba", "navarre", "レコンキスタ"]],

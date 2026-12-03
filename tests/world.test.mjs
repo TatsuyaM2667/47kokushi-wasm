@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
@@ -58,7 +59,6 @@ for (const [scenario, file, player] of [["1939", "europe-1939", "FRA"], ["modern
 }
 
 test("中世・近世：1530年はハプスブルク家（ナポリはスペイン領）、全ての国に同梱の旗がある", async () => {
-  const { existsSync } = await import("node:fs");
   const d = await data("medieval-1530");
   const { call } = await engine("m1530");
   const spain = fid(d, "spain");
@@ -119,4 +119,46 @@ test("全軍で出陣しても兵が二重に引かれず、表示した勝率�
   }
   assert.ok(n >= 20, `試行 ${n}`);
   assert.ok(Math.abs(wins / n * 100 - shown / n) < 15, `表示 ${(shown / n).toFixed(0)}% 実際 ${(wins / n * 100).toFixed(0)}%`);
+});
+
+test("続きから：画面データを作らない再生でも、普通に遊んだときと同じ状態になる", async () => {
+  const live = await engine("worldmodern");
+  const quiet = await engine("worldmodern");
+  const s = live.call("boot", 5, 3, 1, 3);
+  const own = s.towns.find((t) => t.o === s.player);
+  live.call("cmd", 6, own.id, 2, 0);
+  for (let m = 0; m < 24; m++) live.call("nextMonth");
+  quiet.ex.quiet(1);
+  quiet.ex.boot(5, 3, 1, 3);
+  quiet.ex.cmd(6, own.id, 2, 0);
+  for (let m = 0; m < 24; m++) quiet.ex.nextMonth();
+  quiet.ex.quiet(0);
+  assert.deepEqual(quiet.call("state"), live.call("state"));
+});
+
+test("源平合戦・戦国時代：当時の勢力で始まり、史実の同盟が結ばれ、2年進めても壊れない", async () => {
+  for (const [scen, player, ally, enemy] of [["genpei", "yoritomo", "kai-genji", "taira"], ["sengoku", "takeda", "hojo", "nagao"]]) {
+    const d = await data(`japan-${scen}`);
+    const { call } = await engine(scen);
+    const me = fid(d, player);
+    let s = call("boot", 2, me, 1, 3);
+    assert.equal(s.towns.length, 1741, "町は市区町村");
+    const cap = d.countries[me - 1].capProvince;
+    assert.equal(s.towns[cap].o, me, "本拠は自領");
+    const n = s.factions.length + 1;
+    assert.ok(s.treaty[me * n + fid(d, ally)] & 1, `${player} と ${ally} は同盟`);
+    assert.ok(s.rel[me * n + fid(d, enemy)] < 0, `${player} と ${enemy} は敵対`);
+    for (const c of d.countries) assert.ok(existsSync(new URL(`../public/${c.flag}`, import.meta.url)), `家紋 ${c.flag}`);
+    for (let m = 0; m < 24; m++) s = call("nextMonth");
+    assert.equal(s.result, 0);
+  }
+  // 史実イベントの「約束の破棄」（kind 5）は同盟を解く
+  const d = await data("japan-sengoku");
+  const { call } = await engine("sengoku");
+  const takeda = fid(d, "takeda"), imagawa = fid(d, "imagawa");
+  let s = call("boot", 2, takeda, 1, 3);
+  const n = s.factions.length + 1;
+  assert.ok(s.treaty[takeda * n + imagawa] & 1);
+  s = call("event", 5, takeda, imagawa, 0);
+  assert.equal(s.treaty[takeda * n + imagawa] & 1, 0);
 });

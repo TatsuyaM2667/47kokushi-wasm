@@ -2,10 +2,15 @@
 // scripts/build-engines.mjs がこのデータから public/engine-<id>.wasm を作る（国＝勢力、州＝町）。
 
 export type MedievalScenario = "m1000" | "m1200" | "m1400" | "m1530" | "m1650" | "m1815";
-export type WorldScenario = "1939" | "modern" | "world1939" | "worldmodern" | MedievalScenario;
+/** 日本の歴史（源平合戦・戦国時代）。scripts/build-japan-history.mjs が作る */
+export type JapanHistoryScenario = "genpei" | "sengoku";
+export type WorldScenario = "1939" | "modern" | "world1939" | "worldmodern" | MedievalScenario | JapanHistoryScenario;
 
 /** 中世・近世ヨーロッパ（scripts/build-medieval.mjs が作る） */
 export const isMedieval = (id: string): id is MedievalScenario => /^m\d{4}$/.test(id);
+export const isJapanHistory = (id: string): id is JapanHistoryScenario => id === "genpei" || id === "sengoku";
+/** 近代以前（飛行機・戦車・鉄道が無い） */
+export const isPreModern = (id: string): boolean => isMedieval(id) || isJapanHistory(id);
 
 export const SCENARIO_FILES: Record<WorldScenario, string> = {
   "1939": "data/europe-1939.json",
@@ -18,6 +23,8 @@ export const SCENARIO_FILES: Record<WorldScenario, string> = {
   m1530: "data/medieval-1530.json",
   m1650: "data/medieval-1650.json",
   m1815: "data/medieval-1815.json",
+  genpei: "data/japan-genpei.json",
+  sengoku: "data/japan-sengoku.json",
 };
 
 export interface CountryMeta {

@@ -1,4 +1,4 @@
-import { newGame, command, endMonth, snapshot, estimate, game, adjacent, reach, historyEvent } from "./game";
+import { setQuiet, command, endMonth, snapshot, estimate, game, adjacent, reach, historyEvent, newGame } from "./game";
 
 export function boot(seed: i32, pref: i32, difficulty: i32, length: i32): string {
   newGame(seed, pref, difficulty, length);
@@ -32,4 +32,8 @@ export function reachable(from: i32, to: i32): i32 {
 
 export function event(kind: i32, actor: i32, target: i32, value: i32): string {
   return historyEvent(kind, actor, target, value);
+}
+
+export function quiet(on: i32): void {
+  setQuiet(on != 0);
 }
