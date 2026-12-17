@@ -1,3 +1,9 @@
 name = "47kokushi-wasm"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-26"
+
+# セーブの保管（functions/api/save.js）。表は migrations/ にある
+[[d1_databases]]
+binding = "DB"
+database_name = "kokushi47-saves"
+database_id = "0c32df30-3940-45b6-9232-a74b5712c6e1"

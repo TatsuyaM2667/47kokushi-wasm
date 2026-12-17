@@ -3,6 +3,7 @@
 // API は使わない。Wikimedia Commons のカテゴリ一覧ページ（通常の Web ページ）を親カテゴリから2段たどって
 // ファイル名を集め、静的サムネイル（250px の PNG）を一度だけ取得する。取得済み・404 は二度と取りに行かない。
 // 元ファイル（原寸）は未キャッシュだと 429（Retry-After 600秒）になるので使わない。
+import { yearsOf } from "../src/flag-era.ts";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -15,7 +16,8 @@ const OUT = "public/flags/her";
 const RAW = path.join(CACHE, "raw");
 const toWebp = () => execFileSync("python3", ["-I", "scripts/heraldry-webp.py", RAW, OUT], { stdio: "inherit" });
 const PACE_MS = Number(process.env.PACE_MS ?? 1000);
-const MAX_FILES = Number(process.env.MAX_FILES ?? 5000);
+// Cloudflare Pages は1サイト2万ファイルまで。旗以外（約1,900）と余裕を引いた数
+const MAX_FILES = Number(process.env.MAX_FILES ?? 17400);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 親カテゴリ [名前, 種類, たどる深さ]
@@ -38,9 +40,33 @@ const ROOTS = [
   ["Historical_flags_of_Austria", "歴史上の国旗", 2],
   ["Historical_flags_of_the_United_Kingdom", "歴史上の国旗", 2],
   ["Heraldic_banners", "歴史上の紋章", 1],
+  // 世界の国別（第一次・第二次世界大戦の頃の国旗、植民地の旗、軍旗・軍艦旗）
+  ["Historical_national_flags", "歴史上の国旗", 2],
+  ["Historical_flags_by_country", "歴史上の国旗", 1],
+  ["SVG_historical_flags_by_country", "歴史上の国旗", 1],
+  ["Flags_of_former_countries_of_Africa", "歴史上の国旗", 1],
+  ["Flags_of_former_countries_of_Asia", "歴史上の国旗", 1],
+  ["Flags_of_former_countries_of_Europe", "歴史上の国旗", 1],
+  ["Flags_of_former_countries_of_North_America", "歴史上の国旗", 1],
+  ["Flags_of_former_countries_of_South_America", "歴史上の国旗", 1],
+  ["Colonial_flags", "歴史上の国旗", 2],
+  ["Historical_flags", "歴史上の国旗", 0],
+  ["SVG_historical_flags", "歴史上の国旗", 0],
+  ["PNG_historical_flags", "歴史上の国旗", 0],
+  ["Medieval_flags", "歴史上の国旗", 1],
+  ["Historical_royal_standards", "歴史上の国旗", 1],
+  ["Naval_ensigns_of_former_countries", "軍旗・軍艦旗", 1],
+  ["Historical_military_flags", "軍旗・軍艦旗", 2],
+  ["Naval_ensigns_by_country", "軍旗・軍艦旗", 1],
+  ["SVG_naval_ensigns", "軍旗・軍艦旗", 0],
+  ["War_flags", "軍旗・軍艦旗", 1],
+  ["Air_force_ensigns", "軍旗・軍艦旗", 1],
+  ["State_ensigns", "軍旗・軍艦旗", 1],
+  ["Civil_and_merchant_ensigns", "軍旗・軍艦旗", 1],
+  ["SVG_national_flags", "国旗", 0],
 ];
 // 写真・地図・動画など、図案でないものとカテゴリを除く
-const SKIP_FILE = /(DSC|IMG_|photo|\.jpe?g$|\.gif$|\.webm|\.ogv|\.pdf|\.tif|\bmap\b|stamp|coin|museum|\bin_art\b|Animated)/i;
+const SKIP_FILE = /(DSC|IMG_|photo|construction sheet|upside down|Moor's head|\.jpe?g$|\.gif$|\.webm|\.ogv|\.pdf|\.tif|\bmap\b|stamp|coin|museum|\bin_art\b|Animated)/i;
 const SKIP_CAT = /(in_art|Animated|icon_templates|Fictional|photographs|maps|by_year|Wikipedia|Wikimedia|Fan_made|Proposed|Video_game|Hoi|Europa_Universalis|Templates|Uploaded|Media_needing|Images_from|People|Ships|Uniforms|Coins|Stamps|Buildings)/i;
 
 // 英語の地名・王朝名 → 日本語の検索語（旗の選択画面で「ビザンツ」「ポーランド」などで探せるように）
@@ -56,17 +82,40 @@ const JA = [
   ["Kievan", "キエフ・ルーシ"], ["Kyiv", "キエフ"], ["Novgorod", "ノヴゴロド"], ["Golden Horde", "ジョチ・ウルス"], ["Crimea", "クリミア"], ["Mongol", "モンゴル"],
   ["France", "フランス"], ["French", "フランス"], ["Burgund", "ブルゴーニュ"], ["Brittany", "ブルターニュ"], ["England", "イングランド"], ["English", "イングランド"],
   ["Scotland", "スコットランド"], ["Ireland", "アイルランド"], ["Wales", "ウェールズ"], ["Great Britain", "イギリス"], ["United Kingdom", "イギリス"],
-  ["Spain", "スペイン"], ["Spanish", "スペイン"], ["Castile", "カスティーリャ"], ["Castilla", "カスティーリャ"], ["Aragon", "アラゴン"], ["León", "レオン"], ["Leon", "レオン"],
+  ["Spain", "スペイン"], ["Spanish", "スペイン"], ["Castile", "カスティーリャ"], ["Castilla", "カスティーリャ"], ["Aragon", "アラゴン"], ["León\\b", "レオン"], ["Leon\\b", "レオン"],
   ["Navarre", "ナバラ"], ["Granada", "グラナダ"], ["Córdoba", "コルドバ"], ["Cordoba", "コルドバ"], ["Portugal", "ポルトガル"], ["Hungary", "ハンガリー"], ["Bohemia", "ボヘミア"],
   ["Serbia", "セルビア"], ["Bulgaria", "ブルガリア"], ["Croatia", "クロアチア"], ["Bosnia", "ボスニア"], ["Wallachia", "ワラキア"], ["Moldavia", "モルダヴィア"],
   ["Georgia", "ジョージア"], ["Armenia", "アルメニア"], ["Trebizond", "トレビゾンド"], ["Cyprus", "キプロス"], ["Sweden", "スウェーデン"], ["Denmark", "デンマーク"],
   ["Norway", "ノルウェー"], ["Kalmar", "カルマル"], ["Iceland", "アイスランド"], ["Netherlands", "オランダ"], ["Dutch", "オランダ"], ["Flanders", "フランドル"],
   ["Brabant", "ブラバント"], ["Holland", "ホラント"], ["Luxembourg", "ルクセンブルク"], ["Swiss", "スイス"], ["Switzerland", "スイス"], ["Roman Empire", "ローマ帝国"],
-  ["Roman", "ローマ"], ["Persia", "ペルシア"], ["Timurid", "ティムール"], ["Almohad", "ムワッヒド"], ["Umayyad", "ウマイヤ"], ["Crusader", "十字軍"], ["Jerusalem", "エルサレム"],
+  ["Roman\\b", "ローマ"], ["Persia", "ペルシア"], ["Timurid", "ティムール"], ["Almohad", "ムワッヒド"], ["Umayyad", "ウマイヤ"], ["Crusader", "十字軍"], ["Jerusalem", "エルサレム"],
   ["Knights Hospitaller", "聖ヨハネ騎士団"], ["Templar", "テンプル騎士団"], ["Confederation of the Rhine", "ライン同盟"], ["German Confederation", "ドイツ連邦"], ["Electorate", "選帝侯"],
   ["Duchy", "公国"], ["Kingdom", "王国"], ["Principality", "公国"], ["County", "伯領"], ["Margraviate", "辺境伯領"], ["Empire", "帝国"], ["Republic", "共和国"],
   ["royal standard", "王旗"], ["coat of arms", "紋章"], ["Coat of arms", "紋章"], ["banner", "旗"], ["Banner", "旗"], ["naval", "軍艦旗"], ["Naval", "軍艦旗"], ["war flag", "軍旗"],
+  ["Germany", "ドイツ"], ["German", "ドイツ"], ["Italy", "イタリア"], ["Italian", "イタリア"], ["Japan", "日本"], ["United States", "アメリカ"], ["American", "アメリカ"],
+  ["British", "イギリス"], ["Romania", "ルーマニア"], ["Greece", "ギリシャ"], ["Greek", "ギリシャ"], ["Montenegro", "モンテネグロ"], ["Albania", "アルバニア"], ["Macedonia", "マケドニア"],
+  ["Belgium", "ベルギー"], ["Belgian", "ベルギー"], ["Finland", "フィンランド"], ["Estonia", "エストニア"], ["Latvia", "ラトビア"], ["Ukrain", "ウクライナ"], ["Belarus", "ベラルーシ"],
+  ["Czech", "チェコ"], ["Slovak", "スロバキア"], ["Sloven", "スロベニア"], ["Yugoslav", "ユーゴスラビア"], ["Soviet", "ソビエト"], ["Transcaucasia", "ザカフカース"], ["Azerbaijan", "アゼルバイジャン"],
+  ["Turkey", "トルコ"], ["Turkish", "トルコ"], ["Hejaz", "ヒジャーズ"], ["Arab", "アラブ"], ["Saudi", "サウジアラビア"], ["Syria", "シリア"], ["Leban", "レバノン"], ["Iraq", "イラク"], ["Iran", "イラン"],
+  ["Palestin", "パレスチナ"], ["Israel", "イスラエル"], ["Yemen", "イエメン"], ["Oman", "オマーン"], ["Egypt", "エジプト"], ["Morocc", "モロッコ"], ["Tunis", "チュニジア"], ["Alger", "アルジェリア"],
+  ["Libya", "リビア"], ["Sudan", "スーダン"], ["Ethiopia", "エチオピア"], ["Somali", "ソマリア"], ["Kenya", "ケニア"], ["Uganda", "ウガンダ"], ["Tanganyika", "タンガニーカ"], ["Zanzibar", "ザンジバル"],
+  ["Congo", "コンゴ"], ["Cameroon", "カメルーン"], ["Nigeria", "ナイジェリア"], ["Ghana", "ガーナ"], ["Gold Coast", "黄金海岸"], ["Liberia", "リベリア"], ["Rhodesia", "ローデシア"], ["South Africa", "南アフリカ"],
+  ["Transvaal", "トランスヴァール"], ["Orange Free State", "オレンジ自由国"], ["Angola", "アンゴラ"], ["Mozambique", "モザンビーク"], ["Madagascar", "マダガスカル"],
+  ["China", "中国"], ["Chinese", "中国"], ["Qing", "清"], ["Manchukuo", "満州国"], ["Korea", "朝鮮・韓国"], ["Joseon", "朝鮮"], ["Taiwan", "台湾"], ["Tibet", "チベット"], ["Hong Kong", "香港"],
+  ["Siam", "シャム"], ["Thailand", "タイ"], ["Vietnam", "ベトナム"], ["Indochina", "インドシナ"], ["Cambodia", "カンボジア"], ["Laos", "ラオス"], ["Burma", "ビルマ"], ["Myanmar", "ミャンマー"], ["Malay", "マレー"],
+  ["Indonesia", "インドネシア"], ["East Indies", "東インド"], ["Philippin", "フィリピン"], ["Indian?\\b", "インド"], ["Pakistan", "パキスタン"], ["Afghan", "アフガニスタン"], ["Nepal", "ネパール"], ["Sri Lanka", "スリランカ"], ["Ceylon", "セイロン"],
+  ["Kazakh", "カザフ"], ["Uzbek", "ウズベク"], ["Bukhara", "ブハラ"], ["Tuva", "トゥヴァ"], ["Australia", "オーストラリア"], ["New Zealand", "ニュージーランド"], ["Samoa", "サモア"], ["Hawaii", "ハワイ"], ["Fiji", "フィジー"],
+  ["Canad", "カナダ"], ["Newfoundland", "ニューファンドランド"], ["Confederate", "南部連合"], ["Texas", "テキサス"], ["Mexic", "メキシコ"], ["Guatemala", "グアテマラ"], ["Honduras", "ホンジュラス"], ["Nicaragua", "ニカラグア"],
+  ["Costa Rica", "コスタリカ"], ["Panama", "パナマ"], ["Cuba", "キューバ"], ["Haiti", "ハイチ"], ["Dominican", "ドミニカ"], ["Jamaica", "ジャマイカ"], ["Colombia", "コロンビア"], ["Venezuela", "ベネズエラ"], ["Ecuador", "エクアドル"],
+  ["Peru", "ペルー"], ["Bolivia", "ボリビア"], ["Chile", "チリ"], ["Argentin", "アルゼンチン"], ["Uruguay", "ウルグアイ"], ["Paraguay", "パラグアイ"], ["Brazil", "ブラジル"],
+  ["Sierra Leone", "シエラレオネ"], ["Gambia", "ガンビア"], ["Mauritius", "モーリシャス"], ["Seychelles", "セーシェル"], ["Barbados", "バルバドス"], ["Trinidad", "トリニダード"], ["Saint Lucia", "セントルシア"],
+  ["Saint Vincent", "セントビンセント"], ["Grenada", "グレナダ"], ["Bahamas", "バハマ"], ["Bermuda", "バミューダ"], ["Guiana", "ギアナ"], ["Guyana", "ガイアナ"], ["Suriname", "スリナム"], ["Falkland", "フォークランド"],
+  ["British Somaliland", "英領ソマリランド"], ["Malta", "マルタ"], ["Gibraltar", "ジブラルタル"], ["Nyasaland", "ニヤサランド"], ["Basutoland", "バストランド"], ["Togo", "トーゴ"], ["New Guinea", "ニューギニア"], ["Solomon", "ソロモン諸島"],
+  ["Galicia", "ガリツィア・ガリシア"], ["Kurd", "クルド"], ["Cossack", "コサック"], ["Don Host", "ドン・コサック"], ["Kuban", "クバーニ"], ["Tatar", "タタール"], ["Danzig", "ダンツィヒ"], ["Alsace", "アルザス"], ["Bukovina", "ブコヴィナ"],
+  ["ensign", "軍艦旗・商船旗"], ["Ensign", "軍艦旗・商船旗"], ["Army", "軍旗"], ["Colonial", "植民地"], ["colonial", "植民地"],
 ];
+
+const GENERIC = new Set("公国 王国 伯領 辺境伯領 帝国 共和国 選帝侯 王旗 紋章 旗 軍艦旗 軍旗 軍艦旗・商船旗 植民地".split(" "));
 
 let last = 0;
 async function politeFetch(url) {
@@ -84,7 +133,12 @@ async function politeFetch(url) {
 }
 
 const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#039;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "").slice(0, 90);
+// 漢字やキリル文字は消えて別の旗と同じ名前になるので、名前から作った符号を付ける
+const slug = (s) => {
+  const plain = s.normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  const name = plain.replace(/[^\w]+/g, "_").replace(/^_|_$/g, "").slice(0, 90);
+  return /[^\x00-\x7f]/.test(plain.replace(/[^\p{L}]/gu, "").replace(/[łŁøØđĐßæÆœŒıþÞðÐħ]/g, "")) ? `${name.slice(0, 70)}_${crypto.createHash("md5").update(s).digest("hex").slice(0, 10)}` : name;
+};
 
 /** カテゴリのページ（キャッシュ）→ ファイル名と子カテゴリ */
 async function category(name) {
@@ -100,8 +154,23 @@ async function category(name) {
   const media = content.split('id="mw-category-media"')[1] ?? "";
   const subPart = (content.split('id="mw-subcategories"')[1] ?? "").split('id="mw-category-media"')[0];
   const subs = [...new Set([...subPart.matchAll(/href="\/wiki\/Category:([^"#?]+)"/g)].map((m) => decodeURIComponent(m[1])))].filter((c) => c !== name);
-  const files = [...new Set([...media.matchAll(/title="File:([^"]+)"/g)].map((m) => decode(m[1])))];
-  return { subs, files };
+  const files = new Set([...media.matchAll(/title="File:([^"]+)"/g)].map((m) => decode(m[1])));
+  // 200件を超えるカテゴリは続きのページも見る
+  let next = media.match(/href="(\/w\/index\.php\?title=Category:[^"]*?filefrom=[^"#]*)/);
+  for (let page = 2; next && page <= 10; page++) {
+    const more = path.join(CACHE, "cat", `${slug(name)}-p${page}.html`);
+    let text = fs.existsSync(more) ? fs.readFileSync(more, "utf8") : null;
+    if (text === null) {
+      const res = await politeFetch(`https://commons.wikimedia.org${decode(next[1])}`);
+      if (!res?.ok) break;
+      text = await res.text();
+      fs.writeFileSync(more, text);
+    }
+    const part = text.split('id="catlinks"')[0].split('id="mw-category-media"')[1] ?? "";
+    for (const m of part.matchAll(/title="File:([^"]+)"/g)) files.add(decode(m[1]));
+    next = part.match(/href="(\/w\/index\.php\?title=Category:[^"]*?filefrom=[^"#]*)/);
+  }
+  return { subs, files: [...files] };
 }
 
 function thumbUrl(file) {
@@ -113,9 +182,12 @@ function thumbUrl(file) {
 
 function describe(file, cat) {
   const base = file.replace(/\.(svg|png)$/i, "").replace(/_/g, " ");
-  const hay = `${base} ${cat.replace(/_/g, " ")}`;
-  const tags = [...new Set(JA.filter(([en]) => hay.includes(en)).map(([, ja]) => ja))];
-  return { name: tags.length ? `${tags.slice(0, 3).join("・")}（${base}）` : base, tags };
+  const words = (text) => [...new Set(JA.filter(([en]) => new RegExp(en).test(text)).map(([, ja]) => ja))];
+  const own = words(base), from = words(cat.replace(/_/g, " "));
+  // 見出しは国や土地の名前だけ（「王国」「旗」などは探すときの言葉にだけ使う）。旗の名前に無ければ集めた分類の国名
+  const place = (list) => list.filter((t) => !GENERIC.has(t));
+  const head = place(own).length ? place(own).slice(0, 3) : place(from).slice(0, 1);
+  return { name: head.length ? `${head.join("・")}（${base}）` : base, tags: [...new Set([...own, ...from])] };
 }
 
 async function main() {
@@ -123,7 +195,6 @@ async function main() {
   // 1) カテゴリを親から幅優先でたどる
   const seenCat = new Set();
   const entries = new Map(); // file → { kind, cat }
-  const byCategory = {};
   const queue = ROOTS.map(([name, kind, depth]) => ({ name, kind, depth }));
   while (queue.length) {
     const { name, kind, depth } = queue.shift();
@@ -131,7 +202,6 @@ async function main() {
     seenCat.add(name);
     const { subs, files } = await category(name);
     const kept = files.filter((f) => /\.(svg|png)$/i.test(f) && !SKIP_FILE.test(f));
-    byCategory[name] = kept;
     const k = /Coats_of_arms|Heraldic|arms/i.test(name) ? "歴史上の紋章" : kind;
     for (const f of kept) if (!entries.has(f)) entries.set(f, { kind: k, cat: name });
     if (depth > 0) for (const s of subs) if (!seenCat.has(s)) queue.push({ name: s, kind, depth: depth - 1 });
@@ -141,13 +211,21 @@ async function main() {
   // 2) サムネイルを取得（上限 MAX_FILES）
   const out = [];
   let fetched = 0, skipped = 0;
-  // 欧州の国・王朝の語に当たるものを先に（途中で止めても大事なものから揃う）
-  const ordered = [...entries].sort((a, b) => Number(describe(b[0], b[1].cat).tags.length > 0) - Number(describe(a[0], a[1].cat).tags.length > 0));
+  // 取得済みのものを先に、次に世界大戦の頃のもの、あとは ROOTS の順（途中で止めても大事なものから揃う）
+  const rank = ([file]) => (fs.existsSync(path.join(RAW, `${slug(file.replace(/\.[a-z]+$/i, ""))}.png`)) ? 0 : yearsOf(file)?.some((y) => y >= 1900 && y <= 1946) ? 1 : 2);
+  // 同じ旗の svg と png など、保存名が同じになるものは先の1つだけ
+  const names = new Set();
+  const ordered = [...entries].filter(([f]) => { const n = slug(f.replace(/\.[a-z]+$/i, "")); return !names.has(n) && names.add(n); })
+    .map((e) => [rank(e), e]).sort((x, y) => x[0] - y[0]).map(([, e]) => e);
+  if (process.env.LIST) {
+    console.log("取得済み", ordered.filter((e) => rank(e) === 0).length, "大戦の頃", ordered.filter((e) => rank(e) === 1).length, "ほか", ordered.filter((e) => rank(e) === 2).length);
+    return;
+  }
   // 変換できた画像だけを一覧に載せる
   const save = () => {
     toWebp();
     const ready = out.filter((t) => fs.existsSync(path.join("public", t.src)));
-    fs.writeFileSync("public/data/heraldry.json", JSON.stringify({ generated: new Date().toISOString().slice(0, 10), templates: ready, categories: byCategory }));
+    fs.writeFileSync("public/data/heraldry.json", JSON.stringify({ generated: new Date().toISOString().slice(0, 10), templates: ready }));
   };
   for (const [file, e] of ordered.slice(0, MAX_FILES)) {
     const name = slug(file.replace(/\.[a-z]+$/i, ""));

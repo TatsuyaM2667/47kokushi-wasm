@@ -64,6 +64,7 @@ Natural Earth と CShapes の一括配布ファイルを `.cache/maps/` に落�
 ## オフラインで遊ぶ
 
 - **Web版**：一度開くと、ゲーム本体（地図データ・エンジン）が端末に保存され、次からは通信なしでも起動できます。旗や家紋も含めて全部保存するには、ゲーム内メニューの「オフライン用にすべて保存」を押してください。
+- **セーブの引き継ぎ（Web版）**：セーブは端末に残り、月を進めたときと画面を離れたときに Cloudflare D1 にも送られます。別の端末では「つづきから」で引き継ぎコードを入れると続きを遊べます。通信できないときは端末のセーブだけで動きます。デスクトップ版のセーブは端末だけに残ります。
 - **デスクトップ版**：すべてのファイルをアプリに同梱しているので、最初から通信不要です。
 
 ## デスクトップ版（Chimera Linux / Arch Linux）
@@ -133,8 +134,11 @@ npm run build
 ```sh
 npm install
 npm run build
+npx wrangler d1 migrations apply kokushi47-saves --remote   # 初回と migrations/ を足したとき
 npx wrangler pages deploy dist
 ```
+
+セーブの API も手元で試すときは、`npx wrangler d1 migrations apply kokushi47-saves --local` のあと `npx wrangler pages dev dist` を使います（`vite` の開発サーバーには API がありません）。
 
 `wrangler.toml` に `pages_build_output_dir = "dist"` を指定済みです。
 
@@ -148,12 +152,18 @@ src/
   scenarios.ts 欧州・世界シナリオの地図データ
   history.ts   1939年の史実イベント（エンジンの event 呼び出しになり、セーブに残る）
   engine.ts    Wasm ローダーとセーブ／リプレイ
+  country-label.ts 国名の大きさ・向き・曲がりを領土の形から決める
+  tint.ts      紋と背景の色替え
+  cloud.ts     セーブを Cloudflare と揃える（引き継ぎコード、食い違いの扱い）
   map.ts       勢力色
   ui.css       画面のスタイル
 scripts/
   build-maps.mjs    欧州の地図データと旗の生成（API不使用）
   build-engines.mjs 欧州・世界のエンジン用データを生成し、public/engine-<シナリオ>.wasm を作る
+  build-shinmon.mjs 神紋・寺紋の一覧（社寺と紋の対応はこの中の表）
   generate-data.py  日本の実人口・行政界・隣接データの生成
+functions/api/save.js  セーブの API（Cloudflare Pages Functions ＋ D1）
+migrations/    D1 の表
 public/data/   地図データと旗の出典
 public/flags/  旗画像
 ```
@@ -164,6 +174,9 @@ public/flags/  旗画像
 - 出陣は相手の町を選び、兵の数を決めて予約します。月末に合戦が解決します。
 - 4年ごとに知事選があり、地元の支持が50%を切ると終わりです。
 - 全ての町を取れば天下統一。10年・20年モードは期限時の順位も評価されます。
+- 「国旗」の欄で、旗を家紋・神紋・寺紋・歴史の旗から選び、紋と背景の色を変えられます。
+- 旗は種類と時代（中世まで〜第一次・第二次世界大戦〜現代）で絞り込めます。時代は旗の名前に書かれた年から決めています（`src/flag-era.ts`）。旗を集め直すのは `node scripts/build-heraldry.mjs`（`OFFLINE=1` で取得済みの分だけ）。
+- 出陣の見込みは兵力などの強さの比で決まります：1.5倍で約77%、2倍で約89%（ほぼ確実）、3倍で約96%。前からのセーブは、過去の月の結果を変えずに、続きからこのルールになります。
 - 県名と旗の変更は表示用のローカル設定で、セーブ／リプレイには含まれません。
 
 ## ライセンス / 注意

@@ -608,12 +608,17 @@ input[type="range"] { accent-color: var(--brass); box-shadow: none; background: 
 .modal.wide .modal-card { width: min(980px, 100%); }
 .flag-search { width: 100%; font-size: 15px; padding: 0.55rem 0.7rem; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.flag-more { grid-column: 1 / -1; }
 .flag-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; max-height: 56vh; overflow: auto; padding: 2px; }
 .flag-choice { display: grid; gap: 3px; justify-items: center; padding: 6px; min-height: 0; font-size: 11px; line-height: 1.25; }
-.flag-choice img { width: 88px; height: 60px; object-fit: contain; background: #0b0b09; box-shadow: 0 0 0 1px #000; }
+.flag-choice img { width: 88px; height: 60px; object-fit: contain; background: #e9e2cf; box-shadow: 0 0 0 1px #000; }
 .flag-choice span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; word-break: break-all; }
 .flag-choice small { font-size: 10px; color: var(--brass); }
 .flag-showcase .primary { margin-top: 8px; width: 100%; }
+.tint-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.tint-editor label { display: grid; gap: 3px; font-size: 12px; }
+.tint-editor input[type="color"] { width: 100%; height: 34px; padding: 2px; cursor: pointer; }
+.site-mon { float: right; width: 34px; height: 34px; margin-left: 6px; object-fit: contain; background: #e9e2cf; }
 
 /* ---------- 情勢の通知 ---------- */
 .toasts { position: fixed; top: 84px; right: 14px; z-index: 850; display: grid; gap: 8px; width: min(360px, 80vw); pointer-events: none; }

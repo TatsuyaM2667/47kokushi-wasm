@@ -105,6 +105,8 @@ export class Game {
   turn: i32 = 0;
   difficulty: i32 = 1;
   length: i32 = 1;
+  /** 0=最初のルール 1=占領しやすいルール（命令 99 で切り替え。古いセーブの再生結果を変えないため） */
+  rules: i32 = 0;
   player: i32 = 13;
   ap: i32 = 0;
   apMax: i32 = 0;
@@ -365,6 +367,7 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
   game.seed = seed;
   game.rng = <u32>(seed * 2654435761 + 12345) | 1;
   game.player = clampI(playerPref, 1, PREF_COUNT);
+  game.rules = 0;
   game.difficulty = clampI(difficulty, 0, 2);
   game.length = clampI(length, 1, 3);
   game.turn = 0;
@@ -579,7 +582,11 @@ function estimateOdds(from: i32, to: i32, troops: i32, link: i32): f64 {
   let df = faction(b.owner);
   let sent = clampI(troops, 0, a.troops);
   let need = <f64>sent / 400.0;
-  let eratio = need <= 0 ? 1.0 : clamp(<f64>f.equip / need, 0.0, 1.0);
+  let equip = f.equip;
+  // 先に出した隊が使う装備は残らない（複数の町から攻めるとき、後の隊ほど見込みが甘く出ないように）
+  if (game.rules > 0 && f.id == game.player)
+    for (let i = 0; i < game.orders.length; i++) if (game.orders[i].owner == f.id) equip -= game.orders[i].troops / 400;
+  let eratio = need <= 0 ? 1.0 : clamp(<f64>equip / need, 0.0, 1.0);
   let atk = <f64>sent * moraleFactor(f.morale) * (1.0 + <f64>brandLevel(f.id, 5) * 0.01)
     * (f.momentum == 1 ? 1.1 : 1.0) * terrainPenalty(from, to, season())
     * seaMod(f, link) * (0.6 + 0.4 * eratio) * airFactor(f, sent) * attackMod(f) * (a.supplyCut == 1 ? 0.8 : 1.0);
@@ -591,6 +598,18 @@ function estimateOdds(from: i32, to: i32, troops: i32, link: i32): f64 {
   return clamp(atk / (atk + def + 1.0), 0.02, 0.98);
 }
 
+/** 難易度ごとの値（イージー・ノーマル・ハード） */
+function byDifficulty(easy: f64, normal: f64, hard: f64): f64 {
+  return game.difficulty == 0 ? easy : game.difficulty == 2 ? hard : normal;
+}
+
+/** プレイヤーが攻めるときの勝つ見込み。強さの比がはっきり効く：1.5倍で77%、2倍で89%、3倍で96% */
+function playerOdds(atk: f64, def: f64): f64 {
+  if (game.rules == 0) return atk / (atk + def + 1.0);
+  let r = (def + 1.0) / Math.max(atk, 1.0);
+  return 1.0 / (1.0 + r * r * r);
+}
+
 export function estimate(from: i32, to: i32, troops: i32): string {
   if (from < 0 || to < 0 || from >= game.towns.length || to >= game.towns.length) return "{\"ok\":0}";
   let a = town(from);
@@ -598,9 +617,10 @@ export function estimate(from: i32, to: i32, troops: i32): string {
   let odds = estimateOdds(from, to, troops, link);
   let atk = estAtk;
   let def = estDef;
+  if (game.rules > 0) odds = clamp(playerOdds(atk, def), 0.02, 0.99);
   let label = "不利";
-  if (odds >= 0.8) label = "ほぼ確実";
-  else if (odds >= 0.65) label = "大勝";
+  if (odds >= (game.rules > 0 ? 0.88 : 0.8)) label = "ほぼ確実";
+  else if (odds >= (game.rules > 0 ? 0.72 : 0.65)) label = "大勝";
   else if (odds >= 0.53) label = "有利";
   else if (odds >= 0.42) label = "五分";
   let s = "{";
@@ -636,6 +656,7 @@ function payResearch(f: Faction, amount: f64): bool {
 
 export function command(kind: i32, a: i32, b: i32, c: i32): string {
   let f = playerFaction();
+  if (kind == 99) { game.rules = a; return snapshot(); }
   if (game.result != 0) {
     message(false, "このゲームは終わっている。");
     return snapshot();
@@ -933,9 +954,9 @@ function doAttack(from: i32, to: i32, troops: i32, f: Faction, fid: i32): bool {
     if (f.ships < ships) { message(false, "船が足りない。"); return false; }
     f.ships -= ships;
   }
+  let est = estimate(from, to, sent);
   a.troops -= sent;
   queueOrder(fid, from, to, sent, eta, link == 2 ? 1 : 0);
-  let est = estimate(from, to, sent);
   let odds = "?";
   let p = est.indexOf("\"odds\":\"");
   if (p >= 0) {
@@ -1102,7 +1123,7 @@ function secedeAfterCapitalFall(fid: i32): void {
   if (names.length > 0) addNews(4, faction(fid).name + "の首都陥落で" + names.join("・") + "などが離反した。");
 }
 
-/** 無条件降伏：首都を3回（領土が開戦時の半分以下なら2回）落とされた勢力は、最後に首都を落とした勢力に全土を明け渡す */
+/** 無条件降伏：首都を3回（領土が開戦時の半分以下なら2回）落とされた勢力は、最後に首都を落とした勢力に全土を明け渡す。プレイヤーが落としたときは2回（3分の2以下なら1回） */
 function surrenders(): void {
   for (let fid = 1; fid <= PREF_COUNT; fid++) {
     let f = faction(fid);
@@ -1111,7 +1132,9 @@ function surrenders(): void {
     if (captor == 0 || fid == game.player || f.alive == 0 || f.towns == 0 || faction(captor).alive == 0) continue;
     let initial = 0;
     for (let i = 0; i < game.towns.length; i++) if (game.towns[i].initialOwner == fid) initial++;
-    if (f.capitalFalls < 2 || (f.capitalFalls < 3 && f.towns * 2 > initial)) continue;
+    if (game.rules > 0 && captor == game.player) {
+      if (f.capitalFalls < 2 && f.towns * 3 > initial * 2) continue;
+    } else if (f.capitalFalls < 2 || (f.capitalFalls < 3 && f.towns * 2 > initial)) continue;
     let count = 0;
     for (let i = 0; i < game.towns.length; i++) {
       let t = game.towns[i];
@@ -1167,6 +1190,13 @@ function defectTown(id: i32, newOwner: i32, oldOwner: i32): void {
 function resolveBattles(): string {
   let report = "";
   let survivors: Order[] = [];
+  if (game.rules > 0) {
+    // プレイヤーの隊から先に戦う（敵の隊が先に動いて、見込みと違う相手にならないように）
+    let mine: Order[] = [];
+    let others: Order[] = [];
+    for (let i = 0; i < game.orders.length; i++) (game.orders[i].owner == game.player ? mine : others).push(game.orders[i]);
+    game.orders = mine.concat(others);
+  }
   for (let oi = 0; oi < game.orders.length; oi++) {
     let o = game.orders[oi];
     if (o.eta > 0) {
@@ -1198,15 +1228,17 @@ function resolveBattles(): string {
     let def = <f64>to.troops * (1.0 + <f64>to.castle * 0.25) * moraleFactor(to.morale)
       * fort * (to.supplyCut == 1 ? 0.85 : 1.0) * airFactor(defFaction, to.troops) * defenseMod(defFaction)
       * (0.92 + rndF() * 0.16);
+    let easier = game.rules > 0 && o.owner == game.player;
+    if (game.rules > 0 && to.owner == game.player) atk *= byDifficulty(0.45, 0.55, 0.85);
     if (o.sea >= 1 && rndF() < 0.12) {
-      let lost = <i32>(<f64>sent * 0.35);
+      let lost = <i32>(<f64>sent * (easier ? 0.15 : 0.35));
       sent -= lost;
-      atk *= 0.6;
+      atk *= easier ? 0.85 : 0.6;
       addNews(2, f.name + "の船団が時化に遭い、" + f1(<f64>lost) + "兵を失った。");
     }
-    let odds = clamp(atk / (atk + def + 1.0), 0.03, 0.97);
+    let odds = easier ? clamp(playerOdds(atk, def), 0.02, 0.99) : clamp(atk / (atk + def + 1.0), 0.03, 0.97);
     let win = rndF() < odds;
-    let atkLoss = clampI(<i32>(<f64>sent * (win ? 0.24 : 0.38)), 0, sent);
+    let atkLoss = clampI(<i32>(<f64>sent * (easier ? (win ? 0.15 : 0.28) : win ? 0.24 : 0.38)), 0, sent);
     let defLoss = clampI(<i32>(<f64>to.troops * (win ? 0.62 : 0.4)), 0, to.troops);
     let outcome = f.name + " " + from.name + "→" + to.name + " " + f1(atk) + "対" + f1(def);
     if (win) {
@@ -1216,7 +1248,7 @@ function resolveBattles(): string {
       to.owner = o.owner;
       to.morale = 40;
       to.castle = <i32>Math.max(<f64>(to.castle - 1), 0.0);
-      to.fortify = 4;
+      to.fortify = easier ? 8 : 4; // 取ったばかりの町をすぐ取り返されないように
       f.captured++;
       oldf.lost++;
       f.morale = clampI(f.morale + 7, 5, 100);
@@ -1492,6 +1524,7 @@ function cpuTurn(): void {
       let threshold = f.personality == 0 ? 0.5 : f.personality == 4 ? 0.55 : f.personality == 3 ? 0.64 : f.personality == 2 ? 0.72 : 0.68;
       if (game.difficulty == 0) threshold += 0.12;
       if (game.difficulty == 2) threshold -= 0.06;
+      let caution = game.rules > 0 ? byDifficulty(0.22, 0.16, 0.0) : 0.0; // プレイヤーの町は慎重に狙う
       let bestTarget = -1;
       let bestOdds = 0.0;
       for (let k = game.neighborStart[t]; k < game.neighborStart[t + 1]; k++) {
@@ -1508,7 +1541,7 @@ function cpuTurn(): void {
         // 表示と同じく百分率の小数1桁に丸める（以前の文字列経由と同じ値。セーブの再生がずれないように）
         let pct = Math.round(estimateOdds(t, j, sent, reach(t, j)) * 100.0 * 10.0) / 10.0;
         // 狙っている勢力の町を優先する
-        let odds = pct / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0);
+        let odds = pct / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0) - (b.owner == game.player ? caution : 0.0);
         if (odds > bestOdds) { bestOdds = odds; bestTarget = j; }
       }
       // 狙っている勢力には隣の自領から兵を集めてから攻める（兵力の集中）
@@ -1552,7 +1585,7 @@ function cpuTurn(): void {
     if (front.length > 0) {
       let best = front[0];
       for (let m = 1; m < front.length; m++) if (threatOn(front[m], fid) > threatOn(best, fid)) best = front[m];
-      game.towns[best].troops += 4000;
+      game.towns[best].troops += game.rules > 0 && facesPlayer(best) ? <i32>byDifficulty(1200.0, 2000.0, 4000.0) : 4000;
     }
     if (game.turn >= 12 && game.turn % 9 == 0 && rndF() < 0.22 && f.alive == 1) {
       let type = f.personality == 2 ? 2 : rndInt(2);
@@ -1560,6 +1593,11 @@ function cpuTurn(): void {
       addNews(3, faction(fid).name + "から使者が来た。書状が届いている。");
     }
   }
+}
+
+function facesPlayer(id: i32): bool {
+  for (let k = game.neighborStart[id]; k < game.neighborStart[id + 1]; k++) if (game.towns[game.neighborTo[k]].owner == game.player) return true;
+  return false;
 }
 
 /** 隣の自領（前線でない町）から兵の半分を集める */

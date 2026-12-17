@@ -11,6 +11,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
+import { fitLabel, landmasses, STEEP } from "./country-label";
 import { colorOf, setPlayer, type TileMode } from "./map";
 import { eraSiteState, type EraSite, type EraSiteKind } from "./era-sites";
 
@@ -62,6 +63,19 @@ function groundY(x: number, z: number): number {
   return LAND_H + ((m * mps * S) / 111000) * EXAG;
 }
 
+/** 文字の縁取りのための余白（文字の高さに対する割合） */
+const LABEL_PAD = 0.1;
+/** 縦書きでも寝かせたままにする字 */
+const UPRIGHT_EXEMPT = /[ー－―〜～\-=＝()（）「」]/;
+interface LabelPart {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  size: number;
+  n: number;
+  dirX: number;
+  dirZ: number;
+  flipped: boolean;
+}
+
 type Ring = number[][];
 type Poly = Ring[];
 interface Geo {
@@ -83,7 +97,6 @@ interface RouteData {
 }
 interface MapCallbacks {
   onTown(id: number): void;
-  onPref(pref: number): void;
 }
 
 /** 地図が必要とするスナップショットの最小形（日本の Snapshot と欧州アダプタの両方が満たす） */
@@ -1325,7 +1338,6 @@ export class War3D {
   private landSel!: THREE.BufferAttribute;
   private townStart: number[] = [];
   private townCount: number[] = [];
-  private townPref: number[] = [];
   private townRings: number[][][] = [];
   private townBox: number[][] = [];
   private grid = new Map<number, number[]>();
@@ -1334,9 +1346,10 @@ export class War3D {
   private ownerBorders: LineSegments2 | null = null;
   private frontBorders: LineSegments2 | null = null;
   private routeLines: LineSegments2[] = [];
-  private prefLabels: THREE.Sprite[] = [];
-  private prefCenters: THREE.Vector3[] = [];
-  private labelArea: number[] = [];
+  /** 国名：勢力の番号 → 置いた文字。key は名前と領土（変わったら置き直す） */
+  private labels = new Map<number, { key: string; parts: LabelPart[] }>();
+  /** 町の海岸・境界が通るマス（地続きの判定用） */
+  private townNear: number[][] = [];
   private labelText: string[] = [];
   private readonly world = new THREE.Group();
   private theater: Theater | null = null;
@@ -1924,24 +1937,6 @@ export class War3D {
       this.addLine(line);
     }
 
-    // ラベル位置：県（国）に属する町の外接矩形中心を面積で重み付け
-    const acc = new Map<number, [number, number, number]>();
-    for (const f of features) {
-      const b = this.townBox[f.properties.id];
-      if (!b) continue;
-      const w = Math.max((b[2] - b[0]) * (b[3] - b[1]), 1e-6);
-      const a = acc.get(f.properties.pref) ?? [0, 0, 0];
-      a[0] += ((b[0] + b[2]) / 2) * w;
-      a[1] += ((b[1] + b[3]) / 2) * w;
-      a[2] += w;
-      acc.set(f.properties.pref, a);
-    }
-    for (const [pref, [sx, sy, w]] of acc)
-      this.prefCenters[pref] = new THREE.Vector3(px(sx / w), 0.6, pz(sy / w));
-    // ラベルを出すかは画面上での広さで決める（世界地図の遠景で名前が重ならないように）
-    this.labelArea = [];
-    for (const [pref, [, , w]] of acc) this.labelArea[pref] = w;
-    this.buildLabels();
     this.placeClouds();
     this.landmarks = [];
     if (theater.id === "japan") {
@@ -1974,15 +1969,14 @@ export class War3D {
     this.world.clear();
     this.lineMaterials.length = 0;
     this.routeLines = [];
-    this.prefLabels = [];
-    this.prefCenters = [];
+    this.labels.clear();
+    this.townNear = [];
     this.ownerBorders = null;
     this.frontBorders = null;
     this.supplyLines = null;
     this.sites = [];
     this.townStart = [];
     this.townCount = [];
-    this.townPref = [];
     this.townRings = [];
     this.townBox = [];
     this.grid = new Map();
@@ -2025,7 +2019,6 @@ export class War3D {
     for (const f of features) {
       const id = f.properties.id;
       this.townStart[id] = vertex;
-      this.townPref[id] = f.properties.pref;
       const rings: number[][] = [];
       const bbox = [Infinity, Infinity, -Infinity, -Infinity];
       // 町の中では同じ位置の頂点を共有する（細分化でできた頂点も含め、法線がなめらかになる）
@@ -2239,49 +2232,117 @@ export class War3D {
     this.world.add(cliffs);
   }
 
-  private labelTexture(text: string): THREE.CanvasTexture {
+  /** 国名の文字を1字ずつ並べた絵。strip[i] は i 番目の字の左右の端（0〜1） */
+  private labelTexture(chars: string[]): { texture: THREE.CanvasTexture; advances: number[]; strip: [number, number][] } {
+    const em = 72, pad = LABEL_PAD * em;
     const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.font = "700 72px 'Noto Serif JP', 'Hiragino Mincho ProN', serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = "rgba(6,8,8,0.85)";
-      ctx.strokeText(text, 256, 64);
-      ctx.fillStyle = "#f2e6c8";
-      ctx.fillText(text, 256, 64);
-    }
+    const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+    const font = `700 ${em * 0.92}px 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif`;
+    ctx.font = font;
+    const widths = chars.map((c) => Math.max(ctx.measureText(c).width, em * 0.3));
+    canvas.width = Math.ceil(widths.reduce((a, w) => a + w + pad * 2, 0));
+    canvas.height = Math.ceil(em + pad * 2);
+    ctx.font = font; // 大きさを変えると書式が消える
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = em * 0.13;
+    ctx.strokeStyle = "rgba(6,8,8,0.85)";
+    ctx.fillStyle = "#f2e6c8";
+    let x = 0;
+    const strip = chars.map((c, i): [number, number] => {
+      const w = widths[i] + pad * 2;
+      ctx.strokeText(c, x + w / 2, canvas.height / 2);
+      ctx.fillText(c, x + w / 2, canvas.height / 2);
+      x += w;
+      return [(x - w) / canvas.width, x / canvas.width];
+    });
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
+    texture.anisotropy = 4;
+    return { texture, advances: widths.map((w) => w / em), strip };
   }
 
-  private buildLabels(): void {
-    for (const sprite of this.prefLabels) {
-      if (!sprite) continue;
-      sprite.material.map?.dispose();
-      sprite.material.dispose();
-      this.world.remove(sprite);
+  private removeLabel(owner: number): void {
+    for (const { mesh } of this.labels.get(owner)?.parts ?? []) {
+      this.world.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.map?.dispose();
+      mesh.material.dispose();
     }
-    this.prefLabels = [];
-    for (let pref = 1; pref < this.prefCenters.length; pref++) {
-      const center = this.prefCenters[pref];
-      if (!center) continue;
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.labelTexture(this.labelText[pref - 1] ?? ""),
-          transparent: true,
-          depthWrite: false,
-          depthTest: false,
-        }),
-      );
-      sprite.position.copy(center);
-      sprite.renderOrder = 10;
-      this.prefLabels[pref] = sprite;
-      this.world.add(sprite);
+    this.labels.delete(owner);
+  }
+
+  /** いまの領土に合わせて国名を置き直す。領土が変わった国だけ計算し、領土の無い国の名前は消す */
+  private layoutLabels(): void {
+    const lands = new Map<number, number[]>();
+    this.owners.forEach((owner, id) => {
+      if (owner <= 0 || !this.townRings[id]?.length) return;
+      const list = lands.get(owner);
+      if (list) list.push(id);
+      else lands.set(owner, [id]);
+    });
+    for (const owner of [...this.labels.keys()]) if (!lands.has(owner)) this.removeLabel(owner);
+    const step = 0.4 / S; // この幅（度）より狭い海峡は地続きとみなす
+    const near = (id: number): number[] =>
+      (this.townNear[id] ??= [...new Set(this.townRings[id].flatMap((r) => {
+        const keys: number[] = [];
+        for (let i = 0; i < r.length; i += 2) keys.push(Math.floor(r[i] / step) * 100000 + Math.floor(r[i + 1] / step));
+        return keys;
+      }))]);
+    for (const [owner, ids] of lands) {
+      const text = this.labelText[owner - 1] ?? "";
+      const key = `${text}|${ids.join(",")}`;
+      if (this.labels.get(owner)?.key === key) continue;
+      this.removeLabel(owner);
+      const chars = [...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(text)].map((s) => s.segment);
+      const parts: LabelPart[] = [];
+      this.labels.set(owner, { key, parts });
+      if (!chars.length) continue;
+      // いちばん広い領土、その4分の1以上ある飛び地、首都のある土地に名前を出す
+      const capital = this.snap?.prefs[owner - 1]?.cap ?? -1;
+      const masses = landmasses(ids, near)
+        .map((list) => {
+          const rings = list.flatMap((id) => this.townRings[id].map((r) => r.map((v, i) => (i % 2 ? pz(v) : px(v)))));
+          let area = 0; // 穴は回り方が逆なので引かれる
+          for (const r of rings)
+            for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) area += r[j] * r[i + 1] - r[i] * r[j + 1];
+          return { rings, area: Math.abs(area), home: list.includes(capital) };
+        })
+        .sort((a, b) => b.area - a.area);
+      for (const { rings } of masses.filter((m, i) => m.home || (i < 4 && m.area >= masses[0].area * 0.25))) {
+        const { texture, advances, strip } = this.labelTexture(chars);
+        const { size, glyphs } = fitLabel(rings, advances);
+        const n = glyphs.length;
+        // 縦長の国は縦書き：字を起こす（長音や括弧は寝かせたまま。幅の狭い英字が混じる名前は回したまま）
+        const tate = glyphs[n >> 1].angle >= STEEP && advances.every((w, i) => w > 0.8 || UPRIGHT_EXEMPT.test(chars[i]));
+        const turn = (i: number, angle: number): number => (tate && !UPRIGHT_EXEMPT.test(chars[i]) ? angle - Math.PI / 2 : angle);
+        const pos: number[] = [], uv: number[] = [], index: number[] = [];
+        // 前半は普段の向き、後半は地図を逆さに回したとき用（字の並びも逆にたどる）
+        for (const flip of [0, 1])
+          for (let i = 0; i < n; i++) {
+            const q = glyphs[flip ? n - 1 - i : i];
+            const angle = turn(i, q.angle) + flip * Math.PI, cos = Math.cos(angle), sin = Math.sin(angle);
+            const base = pos.length / 3;
+            for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+              const u = (a - 0.5) * size * (advances[i] + LABEL_PAD * 2), v = (b - 0.5) * size * (1 + LABEL_PAD * 2);
+              pos.push(q.x + u * cos - v * sin, 0, q.z + u * sin + v * cos);
+              uv.push(strip[i][a], 1 - b);
+            }
+            index.push(base, base + 2, base + 1, base, base + 3, base + 2);
+          }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        geometry.setIndex(index);
+        const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+        mesh.position.y = glyphs.reduce((y, q) => y + groundY(q.x, q.z), 0) / n + 0.01;
+        mesh.renderOrder = 10;
+        geometry.setDrawRange(0, n * 6);
+        this.world.add(mesh);
+        const mid = glyphs[n >> 1].angle - (tate ? Math.PI / 2 : 0);
+        parts.push({ mesh, size, n, dirX: Math.cos(mid), dirZ: Math.sin(mid), flipped: false });
+      }
     }
   }
 
@@ -2348,7 +2409,6 @@ export class War3D {
       const id = this.pick(e.clientX, e.clientY);
       if (id < 0) return;
       this.callbacks.onTown(id);
-      this.callbacks.onPref(this.townPref[id]);
     });
     canvas.addEventListener("pointermove", (e) => {
       if (e.buttons || e.pointerType !== "mouse") return;
@@ -2571,7 +2631,7 @@ export class War3D {
   setPrefLabels(labels: string[]): void {
     if (labels.join("|") === this.labelText.join("|")) return;
     this.labelText = labels.slice();
-    if (this.prefCenters.length) this.buildLabels();
+    this.layoutLabels();
   }
 
   /** 選択中の町に立てる大旗。独自の旗（文字）が設定されていればそれを、無ければ所有勢力の実際の旗を描く */
@@ -2707,7 +2767,10 @@ export class War3D {
         snap.turn < prev.turn ||
         snap.player !== prev.player);
     if (newGame) this.repaintAll();
-    if (firstLoad || changed.length || newGame) this.rebuildBorders();
+    if (firstLoad || changed.length || newGame) {
+      this.rebuildBorders();
+      this.layoutLabels();
+    }
 
     const advanced = !!prev && !newGame && snap.turn > prev.turn;
     // 月送りの合戦も、欧州の即時攻撃のような月中の占領も演出する
@@ -4197,17 +4260,20 @@ export class War3D {
     this.townLines.visible = near > 0.01;
     for (const line of this.routeLines) line.visible = dist < 30 * k;
     for (const s of this.sites) s.mesh.visible = dist < 14 * k; // 名所は寄ったときだけ
-    const labelVis = THREE.MathUtils.clamp((dist - 5 * k) / (8 * k), 0, 1);
-    // 画面上の広さ ≒ 面積(度²)×縮尺² / 距離²。日本の全国表示で東京都（約0.25度²）が残る値
-    const minArea = (0.0008 * dist * dist) / (S * S);
-    for (const [pref, label] of this.prefLabels.entries()) {
-      if (!label) continue;
-      label.material.opacity = labelVis * 0.95;
-      label.visible = labelVis > 0.01 && (this.labelArea[pref] ?? 0) >= minArea;
-      const s = THREE.MathUtils.clamp(dist * 0.05, 0.5 * k, 4.2 * k);
-      label.scale.set(s * 2.6, s * 0.65, 1);
-      label.position.y = 0.3 * k + s * 0.2;
-    }
+    // 国名は領土に貼りついた大きさのまま。画面を覆うほど寄ったら薄くして消す（小さな国の名前は寄ると読める）
+    const view = 2 * dist * Math.tan((this.camera.fov * Math.PI) / 360);
+    const right = this.camera.matrixWorld.elements;
+    for (const { parts } of this.labels.values())
+      for (const p of parts) {
+        const opacity = THREE.MathUtils.clamp((0.24 - p.size / view) / 0.1, 0, 0.95);
+        p.mesh.visible = opacity > 0.01;
+        p.mesh.material.opacity = opacity;
+        const along = p.dirX * right[0] + p.dirZ * right[2];
+        if (p.flipped ? along > 0.1 : along < -0.1) {
+          p.flipped = !p.flipped;
+          p.mesh.geometry.setDrawRange(p.flipped ? p.n * 6 : 0, p.n * 6);
+        }
+      }
     const cloud = THREE.MathUtils.clamp((dist - 40 * k) / (60 * k), 0, 0.22);
     for (const [i, c] of this.clouds.entries()) {
       c.visible = cloud > 0.01;

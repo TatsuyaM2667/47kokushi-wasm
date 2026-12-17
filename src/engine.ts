@@ -68,7 +68,13 @@ export class GameEngine {
     this.setup = [seed, pref, difficulty, length];
     this.calls = [];
     this.recording = true;
-    return this.invoke("boot", this.setup);
+    const snap = this.invoke("boot", this.setup);
+    return this.easierRules() ?? snap;
+  }
+
+  /** 占領しやすいルールに切り替える（命令 99）。記録に残るので、前からのセーブも過去の結果は変わらず、以後だけ易しくなる */
+  private easierRules(): Snapshot | null {
+    return this.calls.some((c) => c.name === "cmd" && c.args[0] === 99) ? null : this.cmd(99, 1);
   }
 
   cmd(kind: number, a = 0, b = 0, c = 0): Snapshot {
@@ -152,6 +158,6 @@ export class GameEngine {
       this.exports.quiet(0);
       this.recording = true;
     }
-    return this.invoke("state", []);
+    return this.easierRules() ?? this.invoke("state", []);
   }
 }

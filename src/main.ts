@@ -1,5 +1,6 @@
 import "./ui.css";
 import { GameEngine } from "./engine";
+import { cloudCode, cloudEnabled, conflicts, keepLocal, pullSave, pushSave, syncSaves, useCloudCode } from "./cloud";
 import { colorOf } from "./map";
 import type { TileMode } from "./map";
 import { War3D } from "./war3d";
@@ -9,6 +10,8 @@ import { isJapanHistory, isMedieval, isPreModern, loadScenario, type ScenarioDat
 import { ERA_SITES, eraSiteState, type EraSite } from "./era-sites";
 import { dueEvents, eventCalls, type HistoryEvent } from "./history";
 import { treatiesOf } from "./treaties";
+import { FLAG_ERAS, erasOf } from "./flag-era";
+import { isColor, tintFlag } from "./tint";
 import { animate } from "animejs";
 import type { Odds, SaveData, Snapshot, TownView } from "./types";
 import { PREF_NAMES, SPECIALS, STARS } from "../engine/data";
@@ -47,12 +50,31 @@ interface FlagsData {
 let flagsData: FlagsData = { japan: { national: null, prefectures: [] }, credits: {} };
 /** 実際の県旗（変更前） */
 const realPrefFlag = (pref: number): string | null => realm?.flags[pref - 1] ?? null;
-/** 表示する県旗：プレイヤーが選んだ旗があればそれ */
-const prefFlag = (pref: number): string | null => prefProfiles[pref - 1]?.img || realPrefFlag(pref);
+/** 色を変える前の旗：プレイヤーが選んだ旗があればそれ */
+const plainFlag = (pref: number): string | null => prefProfiles[pref - 1]?.img || realPrefFlag(pref);
+/** 塗り直した旗（元の旗＋2色 → 画像）。prepareTints が作る */
+const tinted = new Map<string, string>();
+const tintKey = (src: string, p: PrefProfile): string => `${src}|${p.ink}|${p.bg}`;
+/** 表示する旗 */
+const prefFlag = (pref: number): string | null => {
+  const src = plainFlag(pref), p = prefProfiles[pref - 1];
+  return (src && p?.ink && tinted.get(tintKey(src, p))) || src;
+};
+async function prepareTints(): Promise<void> {
+  for (const [i, p] of prefProfiles.entries()) {
+    const src = p.ink ? plainFlag(i + 1) : null;
+    if (!src || tinted.has(tintKey(src, p))) continue;
+    try {
+      tinted.set(tintKey(src, p), await tintFlag(src, p.ink, p.bg));
+    } catch (error) {
+      console.warn("旗の色を変えられなかった", src, error); // 元の色のまま出す
+    }
+  }
+}
 
 /** 旗画像として受け入れるのはこのサイト内の旗フォルダのファイルだけ（localStorage は改ざんされうる） */
 const safeFlagPath = (value: unknown): string =>
-  typeof value === "string" && /^flags\/[\w\-/]+\.(svg|png)$/.test(value) && !value.includes("..") ? value : "";
+  typeof value === "string" && /^flags\/[\w\-/]+\.(svg|png|webp)$/.test(value) && !value.includes("..") ? value : "";
 
 // ---------- 県名・独自旗（この端末だけの表示設定） ----------
 interface PrefProfile {
@@ -61,18 +83,23 @@ interface PrefProfile {
   flag: string;
   /** 選んだ旗画像（flags/…）。空なら実際の県旗 */
   img: string;
+  /** 紋の色と背景の色（#rrggbb）。空なら元の色 */
+  ink: string;
+  bg: string;
 }
+const DEFAULT_INK = "#1c1b18", DEFAULT_BG = "#f3efe2";
 const PREF_PROFILE_KEY = "47kokushi.prefProfiles.v1";
 
 function defaultPrefProfile(pref: number): PrefProfile {
-  return { name: realm.names[pref - 1] ?? `${realm.words.unit}${pref}`, flag: "", img: "" };
+  return { name: realm.names[pref - 1] ?? `${realm.words.unit}${pref}`, flag: "", img: "", ink: "", bg: "" };
 }
 
 function cleanPrefProfile(value: unknown, pref: number): PrefProfile {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const name = typeof source.name === "string" ? source.name.trim().slice(0, 24) : "";
   const flag = typeof source.flag === "string" ? source.flag.trim().slice(0, 8) : "";
-  return { name: name || defaultPrefProfile(pref).name, flag, img: safeFlagPath(source.img) };
+  const colored = isColor(source.ink) && isColor(source.bg);
+  return { name: name || defaultPrefProfile(pref).name, flag, img: safeFlagPath(source.img), ink: colored ? String(source.ink) : "", bg: colored ? String(source.bg) : "" };
 }
 
 function loadPrefProfiles(): PrefProfile[] {
@@ -105,10 +132,14 @@ function prefLabel(pref: number): string {
   return profile.flag ? `${profile.flag} ${profile.name}` : profile.name;
 }
 
-function applyPrefProfiles(): void {
+/** 地図の国名。源平・戦国は短く（「源頼朝（鎌倉殿）」→「源頼朝」） */
+const mapLabels = (): string[] => realm.names.map((_, i) => (isJapanHistory(realm.id) ? prefLabel(i + 1).replace(/（[^）]*）/g, "") : prefLabel(i + 1)));
+
+async function applyPrefProfiles(): Promise<void> {
   savePrefProfiles();
+  await prepareTints();
   if (theaterLoaded === realm.id) {
-    war.setPrefLabels(prefProfiles.map((_, i) => prefLabel(i + 1)));
+    war.setPrefLabels(mapLabels());
     void war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
   }
   renderAll();
@@ -235,6 +266,12 @@ let setupScenario: Scenario = "japan";
 let theaterLoaded: Scenario | null = null;
 let selectedPref = 13;
 let selectedTown = 0;
+/** 町を選ぶ。旗や名前の編集は、その土地の元の国ではなく、今の持ち主（地図に出ている旗）が対象になる */
+function selectTown(id: number): void {
+  selectedTown = id;
+  const town = snap?.towns[id];
+  if (town) selectedPref = town.o || town.p;
+}
 let selectedLength = 1;
 let selectedDifficulty = 1;
 let leftTab = "news";
@@ -379,6 +416,8 @@ function worldTheater(r: Realm): Theater {
 let sitesByTown = new Map<number, [string, string][]>();
 /** 源平・戦国の社寺・城：町ID → その町にあるもの */
 let eraSitesByTown = new Map<number, EraSite[]>();
+/** 社寺の名前 → 神紋・寺紋 */
+let shrineMons = new Map<string, FlagTemplate>();
 const ERA_KIND_NAMES: Record<string, string> = {
   jinja: "神社", taisha: "大社", itsukushima: "神社", tera: "寺", pagoda: "塔", daibutsuden: "大仏殿", daibutsu: "大仏", konjikido: "阿弥陀堂",
   hoodo: "阿弥陀堂", sanjusangendo: "仏堂", yakata: "館", gosho: "御所", yamajiro: "城", tenshu: "城", nanbanji: "教会", shuri: "王城",
@@ -410,6 +449,7 @@ async function ensureTheater(target: Scenario): Promise<void> {
     // 源平・戦国：その時代の社寺・城・館。いちばん近い町に結びつける
     const era = isJapanHistory(target) ? ERA_SITES : [];
     war.setEraSites(era);
+    if (era.length) shrineMons = new Map((await loadShinmon()).map((t) => [t.place ?? "", t]));
     for (const site of era) {
       let best = -1, bd = Infinity;
       realm.data?.provinces.forEach((p, i) => {
@@ -420,9 +460,9 @@ async function ensureTheater(target: Scenario): Promise<void> {
     }
     war.setSites(isPreModern(target) ? [] : sites.items.filter(([lon, lat]) => target.startsWith("world") || (lon > -25 && lon < 60 && lat > 34 && lat < 72)));
   }
+  await prepareTints();
   await war.setFlags([null, ...realm.names.map((_, i) => prefFlag(i + 1))]);
-  // 源平・戦国の地図の名前は短く（「源頼朝（鎌倉殿）」→「源頼朝」）
-  war.setPrefLabels(realm.names.map((_, i) => (isJapanHistory(target) ? prefLabel(i + 1).replace(/（[^）]*）/g, "") : prefLabel(i + 1))));
+  war.setPrefLabels(mapLabels());
   theaterLoaded = target;
 }
 
@@ -460,6 +500,7 @@ async function renderSetup(): Promise<void> {
   const r = await loadRealm(setupScenario);
   if (r.id !== setupScenario) return; // 読み込み中に別のシナリオが選ばれた
   setRealm(r);
+  await prepareTints();
   if (!r.playable.includes(selectedPref)) selectedPref = r.playable[0] ?? 1;
   $("#nationHeading").textContent = r.id === "japan" ? "都道府県を選ぶ" : "国を選ぶ";
   // 世界は大国から順に並べる
@@ -495,7 +536,8 @@ function renderNationDetail(): void {
 
 function showScreen(id: "title" | "setup" | "app"): void {
   for (const s of ["title", "setup", "app"]) $(`#${s}`).classList.toggle("hidden", s !== id);
-  if (id === "title") $("#continueMenuBtn").toggleAttribute("disabled", !SCENARIOS.some((s) => hasSave(s.id)));
+  // Web版はセーブが無くても開ける（別の端末の引き継ぎコードを入れる）
+  if (id === "title") $("#continueMenuBtn").toggleAttribute("disabled", !cloudEnabled && !SCENARIOS.some((s) => hasSave(s.id)));
   if (id === "app") requestAnimationFrame(() => war.resize());
 }
 
@@ -546,7 +588,7 @@ function renderMap(): void {
   const flagOwner = selected?.o ?? snap.player;
   war.setFlagLabel(prefProfiles[flagOwner - 1]?.flag ?? "", colorOf(flagOwner), flagOwner);
   $("#mapTitle").innerHTML = selected
-    ? `${flagImg(prefFlag(selected.p), "flag-inline", colorOf(selected.p))}${html(prefLabel(selected.p))}<span>／${html(selected.n)}</span>`
+    ? `${flagImg(prefFlag(selected.o), "flag-inline", colorOf(selected.o))}${html(prefLabel(selected.o))}<span>／${html(selected.n)}</span>`
     : html(prefLabel(selectedPref));
   $("#mapFooter").textContent = selected ? `${selected.n}　人口${selected.pop.toFixed(1)}万　${NUM(selected.tr)}兵` : `${realm.words.towns}を選んで命令を出す`;
   const rivals = snap.factions.filter((f) => f.alive && f.id !== snap.player).sort((a, b) => b.towns - a.towns).slice(0, 5);
@@ -561,7 +603,10 @@ function eraSitesPanel(townId: number): string {
   const here = (eraSitesByTown.get(townId) ?? []).map((site) => [site, eraSiteState(site, snap.year, snap.month)] as const).filter(([, st]) => st > 0);
   if (!here.length) return "";
   return `<div class="panel-section"><h3>社寺・城<small>${here.length}</small></h3><ul class="site-list">${here
-    .map(([site, st]) => `<li><em>${ERA_KIND_NAMES[site.kind] ?? ""}</em>${html(site.name)}${st === 2 ? "（焼け跡）" : ""}<br><small>${html(site.note)}</small></li>`)
+    .map(([site, st]) => {
+      const mon = shrineMons.get(site.name);
+      return `<li>${mon ? `<img class="site-mon" src="${html(mon.src)}" alt="${html(mon.kind)}" title="${html(mon.name)}" loading="lazy">` : ""}<em>${ERA_KIND_NAMES[site.kind] ?? ""}</em>${html(site.name)}${st === 2 ? "（焼け跡）" : ""}${mon?.mon ? `<small>　${html(mon.kind)}：${html(mon.mon)}</small>` : ""}<br><small>${html(site.note)}</small></li>`;
+    })
     .join("")}</ul></div>`;
 }
 
@@ -707,7 +752,7 @@ function renderTalentPanel(): string {
   const leaders = [...own].sort((a, b) => b.pop * (1 + b.co * 0.1) - a.pop * (1 + a.co * 0.1)).slice(0, 10);
   const scouts = [...own].sort((a, b) => b.growth - a.growth).slice(0, 6);
   const leaderRows = leaders.map((t, i) => `<tr class="${t.id === selectedTown ? "mine" : ""}"><td>${i + 1}</td>
-    <td><button class="link-button" data-action="town" data-town="${t.id}" data-pref="${t.p}">${html(t.n)}</button></td>
+    <td><button class="link-button" data-action="town" data-town="${t.id}">${html(t.n)}</button></td>
     <td class="num">${t.pop.toFixed(1)}</td><td>${SPECIALS[t.sp] ?? "—"}</td></tr>`).join("");
   const scoutRows = scouts.map((t) => `<li>${html(t.n)}（人口増 ${t.growth > 0 ? "+" : ""}${t.growth}%）</li>`).join("");
   return `<div class="panel-section"><h3>人材（有力都市）</h3>
@@ -728,11 +773,12 @@ function renderBrandPanel(): string {
 function renderMenuPanel(): string {
   return `<div class="panel-section"><h3>記録</h3>
     <div class="stack">
-      <button data-action="saveLocal">この端末にセーブ（自動保存あり）</button>
+      <button data-action="saveLocal">セーブする（自動保存あり）</button>
       <button data-action="loadLocal">セーブを読み込む</button>
       <button data-action="exportSave">セーブを書き出す</button>
       <button data-action="importSave">セーブを読み込む（ファイル）</button>
       <button data-action="credits">旗と地図の出典</button>
+      ${cloudEnabled ? '<button data-action="continueMenu">別の端末で続ける</button>' : ""}
       ${offlineButton()}
       <button data-action="restart" class="danger">タイトルへ戻る</button>
     </div></div>
@@ -762,13 +808,31 @@ function renderResearchPanel(): string {
       <p class="hint">転換すると士気が下がり、しばらく混乱する。</p></div>`;
 }
 
+function tintEditor(p: PrefProfile): string {
+  const colors: [string, string][] = [["墨", "#1c1b18"], ["生成り", "#f3efe2"], ["白", "#ffffff"], ["朱", "#d3381c"], ["深紅", "#8e1b2c"], ["金", "#c9a227"], ["山吹", "#f8b500"], ["萌葱", "#006e54"], ["浅葱", "#00a3af"], ["紺", "#1d2a5b"], ["江戸紫", "#745399"], ["桜", "#f5c9d3"]];
+  return `<div class="tint-editor">
+    <label>紋の色<input type="color" id="tintInk" value="${p.ink || DEFAULT_INK}" list="tintColors"></label>
+    <label>背景の色<input type="color" id="tintBg" value="${p.bg || DEFAULT_BG}" list="tintColors"></label>
+    <button data-action="swapTint">色を入れ替える</button>
+    <button data-action="resetTint"${p.ink ? "" : " disabled"}>元の色に戻す</button>
+    <datalist id="tintColors">${colors.map(([name, c]) => `<option value="${c}">${name}</option>`).join("")}</datalist>
+  </div>`;
+}
+
+const tintInputs = (): { ink: string; bg: string } => ({ ink: $<HTMLInputElement>("#tintInk").value, bg: $<HTMLInputElement>("#tintBg").value });
+async function setTint(ink: string, bg: string): Promise<void> {
+  prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), ink, bg };
+  await applyPrefProfiles();
+}
+
 function renderFlagPanel(): string {
   const profile = prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref);
   const options = realm.names.map((_, i) => `<option value="${i + 1}"${i + 1 === selectedPref ? " selected" : ""}>${html(prefLabel(i + 1))}</option>`).join("");
   return `<div class="panel-section"><h3>国名と旗</h3>
     <label class="field">対象<select id="prefProfileSelect">${options}</select></label>
     <div class="flag-showcase">${flagImg(prefFlag(selectedPref), "flag-hero", colorOf(selectedPref))}
-      <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・旗印・歴史の旗）</button></div>
+      <button class="primary" data-action="openFlagPicker">旗を選ぶ（家紋・神紋・旗印・歴史の旗）</button></div>
+    ${plainFlag(selectedPref) ? tintEditor(profile) : ""}
     <div class="pref-editor">
       <label>名前<input id="prefNameInput" maxlength="24" value="${html(profile.name)}"></label>
       <label>名前に添える印（絵文字など）<input id="prefFlagInput" maxlength="8" value="${html(profile.flag)}" placeholder="なし"></label>
@@ -790,9 +854,23 @@ interface FlagTemplate {
   era: string;
   tags?: string[];
   kana?: string;
+  /** 神紋・寺紋だけ：社寺の名前と紋の名前 */
+  place?: string;
+  mon?: string;
+  /** 使われていた時代（名前の年から） */
+  eras?: string[];
 }
+/** 地の決まっていない紋。選んだら 墨色・生成りの旗に仕立てる（黒い紋が暗い画面に沈まないように） */
+const CREST_KINDS = ["家紋", "神紋", "寺紋"];
+let shinmon: Promise<FlagTemplate[]> | null = null;
+const loadShinmon = (): Promise<FlagTemplate[]> =>
+  (shinmon ??= fetch(new URL("data/shinmon.json", document.baseURI)).then((r) => (r.ok ? r.json() : { templates: [] })).then((d: { templates: FlagTemplate[] }) => d.templates)
+    .catch(() => { shinmon = null; return []; }));
 let templates: FlagTemplate[] | null = null;
 let flagKind = "すべて";
+let flagEra = "";
+const FLAG_PAGE = 240;
+let flagLimit = FLAG_PAGE;
 
 async function loadTemplates(): Promise<FlagTemplate[]> {
   if (templates) return templates;
@@ -801,12 +879,13 @@ async function loadTemplates(): Promise<FlagTemplate[]> {
     const res = await fetch(new URL(file, document.baseURI));
     return res.ok ? ((await res.json()) as { templates: FlagTemplate[] }) : { templates: [] };
   }));
-  data.templates = [...data.templates, ...heraldry.templates];
+  data.templates = [...(await loadShinmon()), ...data.templates, ...heraldry.templates];
   const prefs = PREF_NAMES.map((name, i) => ({ src: flagsData.japan.prefectures[i] ?? "", name: `${name}の県旗`, kind: "都道府県旗", era: "現代" })).filter((t) => t.src);
   const real = Object.entries(flagsData.credits)
     .filter(([src]) => !flagsData.japan.prefectures.includes(src))
     .map(([src, c]) => ({ src, name: c.file.replace(/\.svg$/i, "").replace(/^Flag of /, "").replace(/_/g, " "), kind: src.startsWith("flags/iso-") ? "国旗" : "国旗・州旗・党旗", era: "" }));
   templates = [...data.templates, ...prefs, ...real];
+  for (const t of templates) t.eras = erasOf(t.name, t.src);
   return templates;
 }
 
@@ -821,22 +900,29 @@ function renderFlagResults(): void {
   const words = query.split(/\s+/).filter(Boolean);
   const hits = templates.filter((t) => {
     if (flagKind !== "すべて" && t.kind !== flagKind) return false;
+    if (flagEra && !t.eras?.includes(flagEra)) return false;
     if (!words.length) return true;
-    const hay = normalize(`${t.name} ${t.kind} ${t.era} ${(t.tags ?? []).join(" ")} ${t.kana ?? ""} ${t.src}`);
+    const hay = normalize(`${t.name} ${t.kind} ${t.era} ${(t.eras ?? []).join(" ")} ${(t.tags ?? []).join(" ")} ${t.kana ?? ""} ${t.src}`);
     return words.every((w) => hay.includes(w));
   });
-  box.innerHTML = hits.slice(0, 240).map((t) => `<button class="flag-choice" data-action="pickFlag" data-src="${html(t.src)}" title="${html(t.name)}">
+  // 時代で絞ったときは同じ国の旗を並べる（英字だけの名前は後ろ）
+  const latin = (t: FlagTemplate): number => Number(/^[\x00-\x7f]/.test(t.name));
+  if (flagEra) hits.sort((a, b) => latin(a) - latin(b) || (a.name < b.name ? -1 : 1));
+  box.innerHTML = hits.slice(0, flagLimit).map((t) => `<button class="flag-choice" data-action="pickFlag" data-src="${html(t.src)}" title="${html(t.name)}">
     <img src="${html(t.src)}" alt="" loading="lazy" decoding="async"><span>${html(t.name)}</span><small>${html([t.kind, t.era].filter(Boolean).join("・"))}</small></button>`).join("")
     || "<p class='hint'>見つからない。別の言葉で探す（例：徳川、葵、菱、ローマ、とくがわ）。</p>";
-  $("#flagCount").textContent = `${hits.length}件${hits.length > 240 ? "（上位240件を表示）" : ""}`;
+  if (hits.length > flagLimit) box.innerHTML += `<button class="flag-more" data-action="flagMore">もっと見る（残り${NUM(hits.length - flagLimit)}件）</button>`;
+  $("#flagCount").textContent = `${NUM(hits.length)}件`;
 }
 
 async function openFlagPicker(): Promise<void> {
   const list = await loadTemplates();
   const kinds = ["すべて", ...new Set(list.map((t) => t.kind))];
-  showModal("旗を選ぶ", `
+  flagLimit = FLAG_PAGE;
+  showModal(`${prefLabel(selectedPref)}の旗を選ぶ`, `
     <input id="flagSearch" class="flag-search" type="search" placeholder="名前・時代・紋の形で探す（例：徳川、葵、武田菱、戦国、ローマ、オスマン、とくがわ）" autocomplete="off">
     <div class="chip-row">${kinds.map((k) => `<button class="small${k === flagKind ? " selected" : ""}" data-action="flagKind" data-kind="${html(k)}">${html(k)}</button>`).join("")}</div>
+    <div class="chip-row">${["", ...FLAG_ERAS.map((e) => e.label)].map((e) => `<button class="small${e === flagEra ? " selected" : ""}" data-action="flagEra" data-era="${html(e)}">${html(e || "全時代")}</button>`).join("")}</div>
     <p class="hint" id="flagCount"></p>
     <div id="flagResults" class="flag-results"></div>`);
   $("#modal").classList.add("wide");
@@ -847,8 +933,11 @@ async function openFlagPicker(): Promise<void> {
 function pickFlag(src: string): void {
   const safe = safeFlagPath(src);
   if (!safe) return;
-  prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: safe };
-  applyPrefProfiles();
+  const before = prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref);
+  // 紋から紋へ替えるときは選んだ色を引き継ぐ。国旗などは元の色で出す
+  const crest = CREST_KINDS.includes(templates?.find((t) => t.src === safe)?.kind ?? "");
+  prefProfiles[selectedPref - 1] = { ...before, img: safe, ink: crest ? before.ink || DEFAULT_INK : "", bg: crest ? before.bg || DEFAULT_BG : "" };
+  void applyPrefProfiles();
   hideModal();
 }
 
@@ -972,11 +1061,11 @@ function renderRight(): void {
     </div>`;
   }
   const list = townsByPref.get(t.p) ?? [];
-  const townList = list.slice(0, 80).map((item) => `<button class="${item.id === selectedTown ? "selected" : ""}" data-action="town" data-town="${item.id}" data-pref="${t.p}">
+  const townList = list.slice(0, 80).map((item) => `<button class="${item.id === selectedTown ? "selected" : ""}" data-action="town" data-town="${item.id}">
       <span>${flagImg(prefFlag(item.o), "flag-inline", colorOf(item.o))}${html(item.n)}</span><span>${NUM(item.tr)}</span></button>`).join("");
   $("#rightPanel").innerHTML = `
     <div class="panel-section province-head">
-      ${flagImg(prefFlag(t.p), "flag-banner", colorOf(t.p))}
+      ${flagImg(prefFlag(t.o), "flag-banner", colorOf(t.o))}
       <div><strong>${html(t.n)}</strong><span>${html(prefLabel(t.p))}</span></div>
     </div>
     <div class="panel-section">
@@ -1139,18 +1228,42 @@ async function showCredits(): Promise<void> {
 
 function showContinueMenu(): void {
   const saves = SCENARIOS.filter((s) => hasSave(s.id));
-  showModal("つづきから", saves.length
+  showModal("つづきから", `${saves.length
     ? `<div class="stack">${saves.map((s) => `<button data-action="continue" data-scenario="${s.id}">${s.title}（${s.date}〜）</button>`).join("")}</div>`
-    : "<p>セーブが見つからない。</p>");
+    : "<p>セーブが見つからない。</p>"}${cloudSection()}`);
+}
+
+function cloudSection(): string {
+  if (!cloudEnabled) return "";
+  const code = cloudCode();
+  return `<h3>別の端末で続ける</h3>
+    ${code ? `<p>この端末の引き継ぎコード：<b>${html(code)}</b></p><p class="hint">コードを知っている人は、このセーブを読み書きできる。</p>` : ""}
+    <div class="row"><input id="cloudCodeInput" class="grow" aria-label="別の端末の引き継ぎコード" placeholder="別の端末の引き継ぎコード" autocomplete="off" maxlength="30">
+      <button data-action="useCloudCode">引き継ぐ</button></div>`;
+}
+
+const syncAll = (): Promise<void> =>
+  syncSaves(SCENARIOS.map((s) => s.id)).catch((error: unknown) => console.warn("Cloudflare のセーブと揃えられなかった", error));
+
+/** 月の終わりなどに送る。送れなければ端末に残り、次の機会に送る */
+function pushCurrent(): void {
+  const id = realm.id;
+  pushSave(id).then((ok) => { if (!ok) showConflict(id); }, (error: unknown) => console.warn(error));
+}
+
+/** 2台で別々に進めたとき：どちらを残すかは本人が選ぶ */
+function showConflict(id: Scenario): void {
+  showModal("セーブの食い違い", `<p>「${SCENARIOS.find((s) => s.id === id)?.title ?? ""}」は別の端末でも進められている（${html(new Date(conflicts.get(id) ?? "").toLocaleString("ja-JP"))}）。どちらを残すか選んでほしい。選ばなかった方は消える。</p>
+    <div class="stack"><button data-action="cloudKeepLocal" data-scenario="${id}">この端末のセーブを残す</button>
+    <button data-action="cloudTakeRemote" data-scenario="${id}">別の端末のセーブを使う</button></div>`);
 }
 
 // ---------- オフライン ----------
 /** Service Worker はWebページのときだけ（デスクトップ版はファイルを同梱している） */
 const canWorkOffline = "serviceWorker" in navigator && location.protocol.startsWith("http");
-if (canWorkOffline) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch((error: unknown) => console.warn("オフライン機能を有効にできなかった", error));
-  });
+/** 起動が終わってから呼ぶ（全データの保存は約10MBあり、最初の読み込みと回線を取り合うため） */
+function enableOffline(): void {
+  if (canWorkOffline) navigator.serviceWorker.register("sw.js").catch((error: unknown) => console.warn("オフライン機能を有効にできなかった", error));
 }
 
 function offlineButton(): string {
@@ -1199,7 +1312,9 @@ async function startGame(seed: number): Promise<void> {
 
 async function continueGame(target: Scenario): Promise<void> {
   hideModal();
-  setRealm(await loadRealm(target));
+  const [data] = await Promise.all([loadRealm(target), syncAll()]);
+  if (conflicts.has(target)) return showConflict(target);
+  setRealm(data);
   engine = await engineFor(target);
   const saved = engine.hasSave();
   if (!saved) return;
@@ -1338,8 +1453,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       renderAll();
       break;
     case "town":
-      selectedTown = attr("data-town");
-      selectedPref = attr("data-pref");
+      selectTown(attr("data-town"));
       war.focusTown(selectedTown);
       renderAll();
       break;
@@ -1378,6 +1492,7 @@ async function handleAction(action: string, el: Element): Promise<void> {
       const previousTowns = snap.self.towns;
       apply(engine.nextMonth());
       const events = runHistory();
+      pushCurrent();
       const gained = snap.self.towns - previousTowns;
       if (events.length && snap.result === 0) {
         const report = snap;
@@ -1470,8 +1585,24 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "saveLocal":
       engine.saveLocal();
-      showModal("セーブ", "<p>この端末にセーブした。タイトルの「つづきから」で再開できる。</p>");
+      showModal("セーブ", "<p>セーブした。タイトルの「つづきから」で再開できる。</p>");
+      pushCurrent();
       break;
+    case "useCloudCode": {
+      const found = await useCloudCode($<HTMLInputElement>("#cloudCodeInput").value);
+      if (found) await syncAll();
+      showContinueMenu();
+      if (!found) $("#modalBody").insertAdjacentHTML("beforeend", '<p role="alert">このコードのセーブは見つからない。</p>');
+      break;
+    }
+    case "cloudKeepLocal":
+    case "cloudTakeRemote": {
+      const id = (el.getAttribute("data-scenario") as Scenario) ?? "japan";
+      if (action === "cloudTakeRemote") await pullSave(id);
+      else await keepLocal(id);
+      await continueGame(id);
+      break;
+    }
     case "loadLocal": {
       const saved = engine.hasSave();
       if (saved) {
@@ -1488,18 +1619,18 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "savePrefProfile":
       prefProfiles[selectedPref - 1] = cleanPrefProfile(
-        { name: $<HTMLInputElement>("#prefNameInput").value, flag: $<HTMLInputElement>("#prefFlagInput").value },
+        { ...prefProfiles[selectedPref - 1], name: $<HTMLInputElement>("#prefNameInput").value, flag: $<HTMLInputElement>("#prefFlagInput").value },
         selectedPref,
       );
-      applyPrefProfiles();
+      await applyPrefProfiles();
       break;
     case "resetPrefProfile":
       prefProfiles[selectedPref - 1] = defaultPrefProfile(selectedPref);
-      applyPrefProfiles();
+      await applyPrefProfiles();
       break;
     case "resetAllPrefProfiles":
       prefProfiles = realm.names.map((_, i) => defaultPrefProfile(i + 1));
-      applyPrefProfiles();
+      await applyPrefProfiles();
       break;
     case "closeModal":
       hideModal();
@@ -1512,15 +1643,34 @@ async function handleAction(action: string, el: Element): Promise<void> {
       break;
     case "flagKind":
       flagKind = el.getAttribute("data-kind") ?? "すべて";
+      flagLimit = FLAG_PAGE;
       document.querySelectorAll("[data-action='flagKind']").forEach((b) => b.classList.toggle("selected", b.getAttribute("data-kind") === flagKind));
+      renderFlagResults();
+      break;
+    case "flagEra":
+      flagEra = el.getAttribute("data-era") ?? "";
+      flagLimit = FLAG_PAGE;
+      document.querySelectorAll("[data-action='flagEra']").forEach((b) => b.classList.toggle("selected", b.getAttribute("data-era") === flagEra));
+      renderFlagResults();
+      break;
+    case "flagMore":
+      flagLimit += FLAG_PAGE;
       renderFlagResults();
       break;
     case "pickFlag":
       pickFlag(el.getAttribute("data-src") ?? "");
       break;
     case "resetPrefFlag":
-      prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: "" };
-      applyPrefProfiles();
+      prefProfiles[selectedPref - 1] = { ...(prefProfiles[selectedPref - 1] ?? defaultPrefProfile(selectedPref)), img: "", ink: "", bg: "" };
+      await applyPrefProfiles();
+      break;
+    case "swapTint": {
+      const { ink, bg } = tintInputs();
+      await setTint(bg, ink);
+      break;
+    }
+    case "resetTint":
+      await setTint("", "");
       break;
   }
 }
@@ -1537,18 +1687,12 @@ async function main(): Promise<void> {
         }
         const { from, amount } = movePick;
         setMovePick(null);
-        selectedTown = id;
-        selectedPref = town.p;
+        selectTown(id);
         apply(engine.cmd(9, from, id, amount));
         return;
       }
-      selectedTown = id;
-      const town = snap?.towns[id];
-      if (town) selectedPref = town.p;
+      selectTown(id);
       renderAll();
-    },
-    onPref: (pref) => {
-      selectedPref = pref;
     },
   });
   war.onSound = play;
@@ -1571,6 +1715,8 @@ async function main(): Promise<void> {
   await ensureTheater("japan");
   setLoad("準備完了", 1);
   $(".title-screen").classList.add("ready");
+  enableOffline();
+  void syncAll();
 }
 
 // 想定外のエラーは黙って止まらず画面に出す（同じ内容は一度だけ）
@@ -1596,7 +1742,19 @@ document.addEventListener("click", (event) => {
 document.addEventListener("input", (event) => {
   const target = event.target as HTMLInputElement;
   if (target.type === "range" && handleAudioInput(target)) return;
-  if (target.id === "flagSearch") renderFlagResults();
+  if (target.id === "flagSearch") {
+    flagLimit = FLAG_PAGE;
+    renderFlagResults();
+  }
+  // 色を選んでいる間は見本だけ塗り替える（地図に反映するのは決めたとき＝change）
+  if (target.id === "tintInk" || target.id === "tintBg") {
+    const src = plainFlag(selectedPref), { ink, bg } = tintInputs();
+    if (src) void tintFlag(src, ink, bg).then((url) => {
+      const now = document.querySelector("#tintInk") ? tintInputs() : null;
+      const hero = document.querySelector<HTMLImageElement>(".flag-showcase img");
+      if (hero && now?.ink === ink && now.bg === bg) hero.src = url;
+    }).catch(() => undefined);
+  }
   if (target.id === "moveRange") $("#moveValue").textContent = NUM(Number(target.value));
   if (target.id === "troopsRange") {
     attackTroops = Number(target.value);
@@ -1608,6 +1766,10 @@ document.addEventListener("input", (event) => {
 document.addEventListener("change", (event) => {
   const target = event.target as HTMLSelectElement;
   if ((target as HTMLElement as HTMLInputElement).type !== "range" && handleAudioInput(target)) return;
+  if (target.id === "tintInk" || target.id === "tintBg") {
+    const { ink, bg } = tintInputs();
+    void setTint(ink, bg);
+  }
   if (target.id === "prefProfileSelect") {
     selectedPref = Number(target.value);
     renderLeft();
@@ -1618,6 +1780,11 @@ document.addEventListener("change", (event) => {
     attackTroops = from ? Math.max(100, Math.floor((from.tr * 0.75) / 100) * 100) : 0;
     renderRight();
   }
+});
+
+// 月の途中で閉じたり別のアプリに移ったりしたとき、そこまでを送る
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") for (const s of SCENARIOS) void pushSave(s.id, true).catch(() => undefined);
 });
 
 $("#fileInput").addEventListener("change", async (event) => {

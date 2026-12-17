@@ -180,3 +180,33 @@ test("源平：眠っていた家が町を得て挙兵し（kind 7）、陣営�
   assert.ok(s.treaty[kazusa * n + yoritomo] & 1, "鎌倉殿と同盟");
   assert.ok(s.treaty[kazusa * n + hojo] & 1, "鎌倉殿の味方とも同盟");
 });
+
+test("占領しやすいルール：「ほぼ確実」は表示どおりに勝て、前からのセーブの過去は変わらない", async () => {
+  const { call } = await engine("world1939");
+  let n = 0, wins = 0;
+  const big = call("boot", 1, 1, 1, 3).factions.filter((f) => f.alive).sort((a, b) => b.towns - a.towns).slice(0, 12).map((f) => f.id);
+  for (const [seed, pref] of big.entries()) {
+    call("boot", seed + 1, pref, 1, 3);
+    const s = call("cmd", 99, 1, 0, 0), me = s.player, used = new Set(), to = new Set();
+    for (const t of s.towns) if (t.o === me && to.size < 8) for (const u of s.towns) {
+      if (u.o === me || to.has(u.id) || used.has(t.id) || Math.abs(u.lat - t.lat) > 12 || Math.abs(u.lon - t.lon) > 20) continue;
+      const o = call("odds", t.id, u.id, t.tr);
+      if (!o.ok || o.label !== "ほぼ確実") continue;
+      used.add(t.id);
+      if (call("cmd", 8, t.id, u.id, t.tr).orders.some((x) => x.to === u.id && !x.eta)) to.add(u.id);
+    }
+    const after = call("nextMonth");
+    for (const id of to) { n++; if (after.towns[id].o === me) wins++; }
+  }
+  assert.ok(n >= 20, `試行 ${n}`);
+  assert.ok(wins / n >= 0.9, `${n}回中${wins}回`);
+  // 5か月目に切り替えても、4か月目までは同じ
+  const months = (switchAt) => {
+    let s = call("boot", 7, 1, 1, 3);
+    for (let m = 0; m < 4; m++) { if (m === switchAt) call("cmd", 99, 1, 0, 0); s = call("nextMonth"); }
+    const before = JSON.stringify(s.towns);
+    return [before, JSON.stringify(call("cmd", 99, 1, 0, 0).towns)];
+  };
+  const [before, switched] = months(-1);
+  assert.equal(switched, before);
+});
