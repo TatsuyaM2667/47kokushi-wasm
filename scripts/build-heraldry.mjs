@@ -241,7 +241,9 @@ async function main() {
         skipped++;
         continue;
       }
-      fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+      const image = Buffer.from(await res.arrayBuffer().catch(() => new ArrayBuffer(0)));
+      if (!image.length) { skipped++; continue; } // 空の応答は保存しない（次の実行で取り直す）
+      fs.writeFileSync(dest, image);
       if (++fetched % 100 === 0) console.log(`  取得 ${fetched}`);
       if (fetched % 500 === 0) save();
     }

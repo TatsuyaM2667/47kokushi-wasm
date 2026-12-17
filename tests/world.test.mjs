@@ -210,3 +210,27 @@ test("占領しやすいルール：「ほぼ確実」は表示どおりに勝�
   const [before, switched] = months(-1);
   assert.equal(switched, before);
 });
+
+test("観察モード：視点の国も AI が動かし、人の命令は通らず、再生しても同じ歴史になる", async () => {
+  for (const id of ["1939", "world1939", "sengoku", "genpei", "m1530"]) {
+    const { call } = await engine(id);
+    const run = () => {
+      const first = call("boot", 3, 1, 1, 1);
+      const pref = first.factions.filter((f) => f.alive && !/蝦夷|琉球/.test(f.name)).sort((a, b) => b.towns - a.towns)[0].id;
+      call("boot", 3, pref, 1, 1);
+      call("cmd", 99, 1, 0, 0);
+      const s = call("cmd", 98, 1, 0, 0);
+      assert.equal(s.observe, 1);
+      const cap = s.prefs[pref - 1].cap;
+      const refused = call("cmd", 6, cap, 1, 0);
+      assert.equal(refused.ok, 0, `${id}: 観察中の命令は通らない`);
+      const before = s.towns.filter((t) => t.o === pref).reduce((n, t) => n + t.tr, 0);
+      let now = s, attacked = 0;
+      for (let m = 0; m < 24 && now.result === 0; m++) { now = call("nextMonth"); attacked += now.orders.filter((o) => o.owner === pref).length; }
+      return { towns: JSON.stringify(now.towns.map((t) => [t.o, t.tr])), attacked, before, after: now.towns.filter((t) => t.o === pref).reduce((n, t) => n + t.tr, 0), changed: now.towns.some((t, i) => (t.o === pref) !== (s.towns[i].o === pref)) };
+    };
+    const a = run(), b = run();
+    assert.equal(a.towns, b.towns, `${id}: 同じ手順なら同じ歴史`);
+    assert.ok(a.changed || a.attacked > 0 || a.after !== a.before, `${id}: 視点の国も動く ${JSON.stringify({ ...a, towns: 0 })}`);
+  }
+});

@@ -107,6 +107,8 @@ export class Game {
   length: i32 = 1;
   /** 0=最初のルール 1=占領しやすいルール（命令 99 で切り替え。古いセーブの再生結果を変えないため） */
   rules: i32 = 0;
+  /** 1=観察モード（プレイヤーも AI が動かし、人は操作しない。命令 98） */
+  observe: i32 = 0;
   player: i32 = 13;
   ap: i32 = 0;
   apMax: i32 = 0;
@@ -368,6 +370,7 @@ export function newGame(seed: i32, playerPref: i32, difficulty: i32, length: i32
   game.rng = <u32>(seed * 2654435761 + 12345) | 1;
   game.player = clampI(playerPref, 1, PREF_COUNT);
   game.rules = 0;
+  game.observe = 0;
   game.difficulty = clampI(difficulty, 0, 2);
   game.length = clampI(length, 1, 3);
   game.turn = 0;
@@ -584,7 +587,7 @@ function estimateOdds(from: i32, to: i32, troops: i32, link: i32): f64 {
   let need = <f64>sent / 400.0;
   let equip = f.equip;
   // 先に出した隊が使う装備は残らない（複数の町から攻めるとき、後の隊ほど見込みが甘く出ないように）
-  if (game.rules > 0 && f.id == game.player)
+  if (game.rules > 0 && human(f.id))
     for (let i = 0; i < game.orders.length; i++) if (game.orders[i].owner == f.id) equip -= game.orders[i].troops / 400;
   let eratio = need <= 0 ? 1.0 : clamp(<f64>equip / need, 0.0, 1.0);
   let atk = <f64>sent * moraleFactor(f.morale) * (1.0 + <f64>brandLevel(f.id, 5) * 0.01)
@@ -599,6 +602,11 @@ function estimateOdds(from: i32, to: i32, troops: i32, link: i32): f64 {
 }
 
 /** 難易度ごとの値（イージー・ノーマル・ハード） */
+/** 人が操作している勢力か（観察モードではどの勢力も AI） */
+function human(fid: i32): bool {
+  return fid == game.player && game.observe == 0;
+}
+
 function byDifficulty(easy: f64, normal: f64, hard: f64): f64 {
   return game.difficulty == 0 ? easy : game.difficulty == 2 ? hard : normal;
 }
@@ -657,6 +665,12 @@ function payResearch(f: Faction, amount: f64): bool {
 export function command(kind: i32, a: i32, b: i32, c: i32): string {
   let f = playerFaction();
   if (kind == 99) { game.rules = a; return snapshot(); }
+  if (kind == 98) {
+    game.observe = a;
+    if (a == 1) addNews(0, "観察を始めた。どの勢力も AI が動かす。");
+    return snapshot();
+  }
+  if (game.observe == 1) { message(false, "観察中は命令を出せない。"); return snapshot(); }
   if (game.result != 0) {
     message(false, "このゲームは終わっている。");
     return snapshot();
@@ -1129,10 +1143,10 @@ function surrenders(): void {
     let f = faction(fid);
     let captor = f.capitalTakenBy;
     f.capitalTakenBy = 0;
-    if (captor == 0 || fid == game.player || f.alive == 0 || f.towns == 0 || faction(captor).alive == 0) continue;
+    if (captor == 0 || human(fid) || f.alive == 0 || f.towns == 0 || faction(captor).alive == 0) continue;
     let initial = 0;
     for (let i = 0; i < game.towns.length; i++) if (game.towns[i].initialOwner == fid) initial++;
-    if (game.rules > 0 && captor == game.player) {
+    if (game.rules > 0 && human(captor)) {
       if (f.capitalFalls < 2 && f.towns * 3 > initial * 2) continue;
     } else if (f.capitalFalls < 2 || (f.capitalFalls < 3 && f.towns * 2 > initial)) continue;
     let count = 0;
@@ -1194,7 +1208,7 @@ function resolveBattles(): string {
     // プレイヤーの隊から先に戦う（敵の隊が先に動いて、見込みと違う相手にならないように）
     let mine: Order[] = [];
     let others: Order[] = [];
-    for (let i = 0; i < game.orders.length; i++) (game.orders[i].owner == game.player ? mine : others).push(game.orders[i]);
+    for (let i = 0; i < game.orders.length; i++) (human(game.orders[i].owner) ? mine : others).push(game.orders[i]);
     game.orders = mine.concat(others);
   }
   for (let oi = 0; oi < game.orders.length; oi++) {
@@ -1228,8 +1242,8 @@ function resolveBattles(): string {
     let def = <f64>to.troops * (1.0 + <f64>to.castle * 0.25) * moraleFactor(to.morale)
       * fort * (to.supplyCut == 1 ? 0.85 : 1.0) * airFactor(defFaction, to.troops) * defenseMod(defFaction)
       * (0.92 + rndF() * 0.16);
-    let easier = game.rules > 0 && o.owner == game.player;
-    if (game.rules > 0 && to.owner == game.player) atk *= byDifficulty(0.45, 0.55, 0.85);
+    let easier = game.rules > 0 && human(o.owner);
+    if (game.rules > 0 && human(to.owner)) atk *= byDifficulty(0.45, 0.55, 0.85);
     if (o.sea >= 1 && rndF() < 0.12) {
       let lost = <i32>(<f64>sent * (easier ? 0.15 : 0.35));
       sent -= lost;
@@ -1461,7 +1475,7 @@ function intrigue(): void {
   for (let i = 0; i < game.towns.length; i++) totals[game.towns[i].owner] += game.towns[i].troops;
   let events = 0;
   for (let fid = 1; fid <= PREF_COUNT && events < 1; fid++) {
-    if (fid == game.player) continue;
+    if (human(fid)) continue;
     let f = faction(fid);
     if (f.alive == 0) continue;
     // 裏切り：好戦的・野心家は、仲の冷えた弱い同盟相手を攻める（義理堅い家は裏切らない）
@@ -1482,7 +1496,7 @@ function intrigue(): void {
     let e = f.warTarget;
     if (e < 1 || e > PREF_COUNT || faction(e).alive == 0 || rndF() > 0.02) continue;
     for (let h = 1; h <= PREF_COUNT; h++) {
-      if (h == fid || h == e || h == game.player || faction(h).alive == 0 || border[h * n + e] == 0) continue;
+      if (h == fid || h == e || human(h) || faction(h).alive == 0 || border[h * n + e] == 0) continue;
       if (hasTreaty(fid, h, 1) || hasTreaty(h, e, 1) || game.rel[idx(h, e)] > -20 || game.rel[idx(fid, h)] < 0) continue;
       setTreaty(fid, h, 1, 24);
       adjustRel(fid, h, 20);
@@ -1502,7 +1516,7 @@ function cpuTurn(): void {
   // CPU の手番では町の持ち主は変わらない（出陣は月末に決着）ので地方の持ち主は一度だけ求める
   let ro = regionOwners();
   for (let fid = 1; fid <= PREF_COUNT; fid++) {
-    if (fid == game.player) continue;
+    if (human(fid)) continue;
     let f = faction(fid);
     if (f.alive == 0 || f.towns == 0) continue;
     let own = ownedTowns(fid);
@@ -1534,14 +1548,14 @@ function cpuTurn(): void {
         if (hasTreaty(fid, b.owner, 1) || hasTreaty(fid, b.owner, 2)) continue;
         if (INTRIGUE && !hostile(fid, b.owner)) continue;
         // 史実の主役の居城は、史実で滅ぶ年月まで CPU どうしの戦では落ちない（大河の筋を保つ。プレイヤーは攻められる）
-        if (b.capitalTown == 1 && b.owner != game.player && PROTECT_UNTIL.length > 0 && PROTECT_UNTIL[b.owner - 1] > year() * 12 + month()) continue;
-        if (game.turn < 18 && b.owner == game.player) continue;
+        if (b.capitalTown == 1 && !human(b.owner) && PROTECT_UNTIL.length > 0 && PROTECT_UNTIL[b.owner - 1] > year() * 12 + month()) continue;
+        if (game.turn < 18 && human(b.owner)) continue;
         let sent = <i32>(<f64>tw.troops * 0.75);
         if (sent < 800) continue;
         // 表示と同じく百分率の小数1桁に丸める（以前の文字列経由と同じ値。セーブの再生がずれないように）
         let pct = Math.round(estimateOdds(t, j, sent, reach(t, j)) * 100.0 * 10.0) / 10.0;
         // 狙っている勢力の町を優先する
-        let odds = pct / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0) - (b.owner == game.player ? caution : 0.0);
+        let odds = pct / 100.0 + (b.owner == f.warTarget ? 0.08 : 0.0) - (human(b.owner) ? caution : 0.0);
         if (odds > bestOdds) { bestOdds = odds; bestTarget = j; }
       }
       // 狙っている勢力には隣の自領から兵を集めてから攻める（兵力の集中）
@@ -1596,7 +1610,7 @@ function cpuTurn(): void {
 }
 
 function facesPlayer(id: i32): bool {
-  for (let k = game.neighborStart[id]; k < game.neighborStart[id + 1]; k++) if (game.towns[game.neighborTo[k]].owner == game.player) return true;
+  for (let k = game.neighborStart[id]; k < game.neighborStart[id + 1]; k++) if (game.towns[game.neighborTo[k]].owner == game.player && human(game.player)) return true;
   return false;
 }
 
@@ -1727,6 +1741,21 @@ function doAttackCpu(fid: i32, from: i32, to: i32, sent: i32): bool {
 }
 
 function checkEvents(): void {
+  if (game.observe == 1) {
+    // 観察：一つの勢力が全土をまとめるか、期間が尽きたら終わり
+    let first = game.towns.length > 0 ? game.towns[0].owner : 0;
+    let united = true;
+    for (let i = 1; i < game.towns.length; i++) if (game.towns[i].owner != first) { united = false; break; }
+    let limit = game.length == 1 ? 120 : game.length == 2 ? 240 : -1;
+    if (united) {
+      game.result = 1;
+      addNews(4, faction(first).name + "が全土をまとめた。");
+    } else if (limit > 0 && game.turn >= limit) {
+      game.result = 3;
+      addNews(4, "年代が終わった。1位は" + faction(game.rank[0]).name + "。");
+    }
+    return;
+  }
   if (game.turn > 0 && game.turn % 48 == 0) {
     updateSupport();
     if (playerFaction().support < 50.0) {
@@ -1824,6 +1853,7 @@ export function snapshot(): string {
   s = field(s, "apMax", game.apMax.toString(), true);
   s = field(s, "result", game.result.toString(), true);
   s = field(s, "rank", playerRank().toString(), true);
+  s = field(s, "observe", game.observe.toString(), true);
   s = field(s, "ok", game.lastOk.toString(), true);
   s = field(s, "msg", q(game.lastMsg), true);
   s = field(s, "report", q(game.battleReport), true);

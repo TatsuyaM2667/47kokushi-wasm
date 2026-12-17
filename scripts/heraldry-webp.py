@@ -3,7 +3,9 @@
 # 変換済みは飛ばす。地図の旗アトラスの1マス（128×80）と選択画面にはこれで足りる。
 import sys
 from pathlib import Path
-from PIL import Image
+from PIL import Image, PngImagePlugin
+
+PngImagePlugin.MAX_TEXT_CHUNK = 16 * 1024 * 1024  # 長い説明文の入った PNG も読む
 
 raw, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)

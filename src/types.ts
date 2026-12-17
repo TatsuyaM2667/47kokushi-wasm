@@ -98,6 +98,8 @@ export interface Snapshot {
   apMax: number;
   result: number;
   rank: number;
+  /** 1=観察モード */
+  observe: number;
   ok: number;
   msg: string;
   report: string;

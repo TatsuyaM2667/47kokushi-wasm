@@ -274,6 +274,11 @@ function selectTown(id: number): void {
 }
 let selectedLength = 1;
 let selectedDifficulty = 1;
+/** 観察モード：人は操作せず、AI どうしの動きを眺める */
+let selectedObserve = 0;
+let autoPlay = false;
+let autoSpeed = 1;
+const MODE_NAMES = ["自分で遊ぶ", "観察（AIどうし）"];
 let leftTab = "news";
 let attackFrom = -1;
 /** 兵を移す行き先を地図で選んでいる間の、移す元と兵の数 */
@@ -528,6 +533,8 @@ function renderNationDetail(): void {
   $("#nationDetail").innerHTML = `<div class="detail-head">${head}</div>${facts}
     <h4>期間</h4>${choiceRow("selectLength", [1, 2, 3], LENGTH_NAMES, selectedLength)}
     <h4>難易度</h4>${choiceRow("selectDifficulty", [0, 1, 2], DIFFICULTY_LONG, selectedDifficulty)}
+    <h4>遊び方</h4>${choiceRow("selectMode", [0, 1], MODE_NAMES, selectedObserve)}
+    ${selectedObserve ? `<p class="hint">選んだ${realm.id === "japan" ? "県" : "国"}は視点になるだけで、ほかと同じく AI が動かす。月は自動で進む。</p>` : ""}
     <div class="detail-actions">
       <button class="primary big" data-action="start"${engineReady ? "" : " disabled"}>${realm.words.start}</button>
       ${hasSave(setupScenario) ? `<button data-action="continue" data-scenario="${setupScenario}">つづきから</button>` : ""}
@@ -560,14 +567,16 @@ function renderTopbar(flag: string | null, color: string, name: string, sub: str
       <div class="clock-date">${date}</div>
       ${done
         ? '<button class="end-turn done" data-action="showResult">決着・結果を見る</button>'
-        : '<button class="end-turn" data-action="next">月を進める</button>'}
+        : snap?.observe
+          ? `<button class="end-turn" data-action="autoPlay">${autoPlay ? "❚❚ 止める" : "▶ 自動で進める"}</button><button class="speed-button" data-action="autoSpeed" title="速さ">×${autoSpeed}</button>${autoPlay ? "" : '<button class="speed-button" data-action="next" title="1か月だけ進める">+1月</button>'}`
+          : '<button class="end-turn" data-action="next">月を進める</button>'}
     </div>
     <button class="menu-button" data-action="leftTab" data-tab="menu" aria-label="メニュー">≡</button>`;
 }
 
 function renderHud(): void {
   const self = snap.self;
-  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${ideologies()[self.ideology]?.name ?? ""}・${DIFFICULTY_LONG[snap.difficulty]}`, [
+  renderTopbar(prefFlag(snap.player), colorOf(snap.player), prefLabel(snap.player), `${ideologies()[self.ideology]?.name ?? ""}・${DIFFICULTY_LONG[snap.difficulty]}${snap.observe ? "・観察中" : ""}`, [
     { icon: "gold", label: "研究費", value: NUM(self.budget) },
     { icon: "rifle", label: "装備", value: NUM(self.equip) },
     { icon: "ship", label: "船", value: String(self.ships) },
@@ -1063,6 +1072,7 @@ function renderRight(): void {
   const list = townsByPref.get(t.p) ?? [];
   const townList = list.slice(0, 80).map((item) => `<button class="${item.id === selectedTown ? "selected" : ""}" data-action="town" data-town="${item.id}">
       <span>${flagImg(prefFlag(item.o), "flag-inline", colorOf(item.o))}${html(item.n)}</span><span>${NUM(item.tr)}</span></button>`).join("");
+  if (snap.observe) commands = "";
   $("#rightPanel").innerHTML = `
     <div class="panel-section province-head">
       ${flagImg(prefFlag(t.o), "flag-banner", colorOf(t.o))}
@@ -1173,6 +1183,14 @@ function apply(next: Snapshot): void {
 }
 
 function showResult(): void {
+  if (snap.observe) {
+    play("victory");
+    const top = [...snap.factions].sort((a, b) => b.towns - a.towns).slice(0, 5);
+    showModal(snap.result === 1 ? "統一" : "観察の終わり", `<p>${html(snap.news[0]?.text ?? "")}</p>
+      <ol>${top.map((f) => `<li>${flagImg(prefFlag(f.id), "flag-inline", colorOf(f.id))}${html(prefLabel(f.id))}　${f.towns}${realm.words.town}</li>`).join("")}</ol>
+      <button data-action="restart" class="primary">タイトルへ</button>`, true);
+    return;
+  }
   play(snap.result === 1 || (snap.result === 3 && snap.rank === 1) ? "victory" : "defeat");
   const japanese = realm.id === "japan";
   const titles: Record<number, string> = { 1: japanese ? "天下統一" : "覇権確立", 2: japanese ? "天下取りの終わり" : "国家の終わり", 3: "年代の決着" };
@@ -1303,9 +1321,16 @@ async function startGame(seed: number): Promise<void> {
   engine = await engineFor(realm.id);
   await enterGame(realm.id, () => {
     snap = engine.boot(seed, selectedPref, selectedDifficulty, selectedLength);
+    if (selectedObserve) snap = engine.cmd(98, 1);
     selectedTown = snap.prefs[selectedPref - 1].cap;
   });
   war.focusTown(selectedTown);
+  if (snap.observe) {
+    autoPlay = true;
+    renderHud();
+    void runAuto().catch(reportError);
+    return;
+  }
   const events = runHistory();
   if (events.length) showEvents(events);
 }
@@ -1353,7 +1378,7 @@ function runHistory(): HistoryEvent[] {
     if (!actor) continue;
     shown.push(e);
     // 選べるのは月に一つ（ほかは史実どおりに起きる）
-    if (actor === snap.player && e.choice && !pendingEvent) pendingEvent = e;
+    if (actor === snap.player && e.choice && !pendingEvent && !snap.observe) pendingEvent = e;
     else applyEvent(e);
   }
   return shown;
@@ -1383,6 +1408,17 @@ function setMobilePanel(panel: string): void {
     button.setAttribute("aria-pressed", String(selected));
   });
   requestAnimationFrame(() => war?.resize());
+}
+
+/** 観察モード：止めるまで月を進め続ける（合戦の演出を待ってから次の月へ） */
+async function runAuto(): Promise<void> {
+  while (autoPlay && snap.observe && snap.result === 0 && !$("#app").classList.contains("hidden")) {
+    await handleAction("next", document.body);
+    const fx = Math.min(war.pendingFxMs(), 3600 / autoSpeed);
+    await new Promise((resolve) => window.setTimeout(resolve, fx + 1400 / autoSpeed));
+  }
+  autoPlay = false;
+  if (snap) renderHud();
 }
 
 async function waitForBattle(): Promise<void> {
@@ -1429,6 +1465,20 @@ async function handleAction(action: string, el: Element): Promise<void> {
     case "selectDifficulty":
       selectedDifficulty = attr("data-value");
       renderNationDetail();
+      break;
+    case "selectMode":
+      selectedObserve = attr("data-value");
+      renderNationDetail();
+      break;
+    case "autoPlay":
+      autoPlay = !autoPlay;
+      renderHud();
+      if (autoPlay) void runAuto().catch(reportError);
+      else pushCurrent();
+      break;
+    case "autoSpeed":
+      autoSpeed = autoSpeed >= 8 ? 1 : autoSpeed * 2;
+      renderHud();
       break;
     case "start": {
       const seed = Math.floor(Math.random() * 1_000_000_000);
@@ -1492,7 +1542,9 @@ async function handleAction(action: string, el: Element): Promise<void> {
       const previousTowns = snap.self.towns;
       apply(engine.nextMonth());
       const events = runHistory();
-      pushCurrent();
+      // 観察中は月ごとには送らない（年に1回と、止めたとき・閉じたとき）
+      if (!snap.observe || snap.month === 1) pushCurrent();
+      if (snap.observe) break;
       const gained = snap.self.towns - previousTowns;
       if (events.length && snap.result === 0) {
         const report = snap;

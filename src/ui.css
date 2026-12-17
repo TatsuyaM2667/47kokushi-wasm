@@ -360,6 +360,7 @@ input[type="range"] { accent-color: var(--brass); box-shadow: none; background: 
   background: radial-gradient(circle at 50% 0%, #5f8a3e, #2f4a1d 70%);
   box-shadow: var(--bevel-out), inset 0 0 0 1px #a7cf7c;
 }
+.speed-button { margin-left: 6px; min-width: 44px; padding: 0 8px; }
 .end-turn.done { background: linear-gradient(180deg, #6b4a1c, #3b2810); box-shadow: var(--bevel-out), inset 0 0 0 1px var(--brass-hi); font-size: 13px; }
 .event-card { margin-bottom: 12px; padding: 12px; background: linear-gradient(180deg, rgba(235, 225, 198, 0.08), rgba(0, 0, 0, 0.25)); box-shadow: var(--bevel-in), 0 0 0 1px var(--brass-lo); }
 .event-card header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
