@@ -536,7 +536,7 @@ function renderNationDetail(): void {
     <h4>期間</h4>${choiceRow("selectLength", [1, 2, 3], LENGTH_NAMES, selectedLength)}
     <h4>難易度</h4>${choiceRow("selectDifficulty", [0, 1, 2], DIFFICULTY_LONG, selectedDifficulty)}
     <h4>遊び方</h4>${choiceRow("selectMode", [0, 1], MODE_NAMES, selectedObserve)}
-    ${selectedObserve ? `<p class="hint">選んだ${realm.id === "japan" ? "県" : "国"}は視点になるだけで、ほかと同じく AI が動かす。月は自動で進む。</p>` : ""}
+    ${selectedObserve ? `<p class="hint">選んだ${realm.id === "japan" ? "県" : "国"}は視点になるだけで、ほかと同じく AI が動かす。月は自動で進む。${realm.id === "genpei" ? "始めるときに同盟・因縁はいったん白紙に戻る。" : ""}</p>` : ""}
     <div class="detail-actions">
       <button class="primary big" data-action="start"${engineReady ? "" : " disabled"}>${realm.words.start}</button>
       ${hasSave(setupScenario) ? `<button data-action="continue" data-scenario="${setupScenario}">つづきから</button>` : ""}
@@ -1323,7 +1323,8 @@ async function startGame(seed: number): Promise<void> {
   engine = await engineFor(realm.id);
   await enterGame(realm.id, () => {
     snap = engine.boot(seed, selectedPref, selectedDifficulty, selectedLength);
-    if (selectedObserve) snap = engine.cmd(98, 1);
+    // 源平の観察は、同盟・因縁をいったん白紙にしてから（その後の史実の出来事は起きる）
+    if (selectedObserve) snap = engine.cmd(98, 1, realm.id === "genpei" ? 1 : 0);
     selectedTown = snap.prefs[selectedPref - 1].cap;
   });
   war.focusTown(selectedTown);

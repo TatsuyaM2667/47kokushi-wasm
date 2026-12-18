@@ -237,7 +237,19 @@ function applyPairRelations(pairs: i32[], delta: i32): void {
   }
 }
 
-function applyHistoricalRelations(): void {
+/** 同盟・約束・因縁を消し、地理だけで決まる最初の仲に戻す（観察モードの「一旦リセット」） */
+function resetDiplomacy(): void {
+  for (let i = 0; i < game.rel.length; i++) {
+    game.rel[i] = 0;
+    game.treaty[i] = 0;
+    game.treatyTurns[i] = 0;
+  }
+  game.proposals = [];
+  for (let fid = 1; fid <= PREF_COUNT; fid++) faction(fid).warTarget = 0;
+  applyHistoricalRelations(false);
+}
+
+function applyHistoricalRelations(history: bool = true): void {
   for (let a = 1; a <= PREF_COUNT; a++) {
     for (let b = a + 1; b <= PREF_COUNT; b++) {
       adjustRel(a, b, region(a) == region(b) ? 18 : -4);
@@ -245,7 +257,7 @@ function applyHistoricalRelations(): void {
   }
   applyPairRelations(LAND_PAIRS, 24);
   applyPairRelations(SEA_PAIRS, 10);
-  seedRelations(adjustRel, setTreaty);
+  if (history) seedRelations(adjustRel, setTreaty);
 }
 
 function hasTreaty(a: i32, b: i32, bit: i32): bool {
@@ -667,7 +679,8 @@ export function command(kind: i32, a: i32, b: i32, c: i32): string {
   if (kind == 99) { game.rules = a; return snapshot(); }
   if (kind == 98) {
     game.observe = a;
-    if (a == 1) addNews(0, "観察を始めた。どの勢力も AI が動かす。");
+    if (a == 1 && b == 1) resetDiplomacy();
+    if (a == 1) addNews(0, b == 1 ? "観察を始めた。同盟も因縁もいったん白紙に戻し、どの勢力も AI が動かす。" : "観察を始めた。どの勢力も AI が動かす。");
     return snapshot();
   }
   if (game.observe == 1) { message(false, "観察中は命令を出せない。"); return snapshot(); }
