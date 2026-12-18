@@ -281,6 +281,8 @@ let selectedObserve = 0;
 let autoPlay = false;
 let autoSpeed = 1;
 const MODE_NAMES = ["自分で遊ぶ", "観察（AIどうし）"];
+/** 観察を始めるとき同盟・因縁を白紙に戻すシナリオ */
+const BLANK_START = ["genpei", "sengoku"];
 let leftTab = "news";
 let attackFrom = -1;
 /** 兵を移す行き先を地図で選んでいる間の、移す元と兵の数 */
@@ -536,7 +538,7 @@ function renderNationDetail(): void {
     <h4>期間</h4>${choiceRow("selectLength", [1, 2, 3], LENGTH_NAMES, selectedLength)}
     <h4>難易度</h4>${choiceRow("selectDifficulty", [0, 1, 2], DIFFICULTY_LONG, selectedDifficulty)}
     <h4>遊び方</h4>${choiceRow("selectMode", [0, 1], MODE_NAMES, selectedObserve)}
-    ${selectedObserve ? `<p class="hint">選んだ${realm.id === "japan" ? "県" : "国"}は視点になるだけで、ほかと同じく AI が動かす。月は自動で進む。${realm.id === "genpei" ? "始めるときに同盟・因縁はいったん白紙に戻る。" : ""}</p>` : ""}
+    ${selectedObserve ? `<p class="hint">選んだ${realm.id === "japan" ? "県" : "国"}は視点になるだけで、ほかと同じく AI が動かす。月は自動で進む。${BLANK_START.includes(realm.id) ? "始めるときに同盟・因縁はいったん白紙に戻る。" : ""}</p>` : ""}
     <div class="detail-actions">
       <button class="primary big" data-action="start"${engineReady ? "" : " disabled"}>${realm.words.start}</button>
       ${hasSave(setupScenario) ? `<button data-action="continue" data-scenario="${setupScenario}">つづきから</button>` : ""}
@@ -1323,8 +1325,8 @@ async function startGame(seed: number): Promise<void> {
   engine = await engineFor(realm.id);
   await enterGame(realm.id, () => {
     snap = engine.boot(seed, selectedPref, selectedDifficulty, selectedLength);
-    // 源平の観察は、同盟・因縁をいったん白紙にしてから（その後の史実の出来事は起きる）
-    if (selectedObserve) snap = engine.cmd(98, 1, realm.id === "genpei" ? 1 : 0);
+    // 源平・戦国の観察は、同盟・因縁をいったん白紙にしてから（その後の史実の出来事は起きる）
+    if (selectedObserve) snap = engine.cmd(98, 1, BLANK_START.includes(realm.id) ? 1 : 0);
     selectedTown = snap.prefs[selectedPref - 1].cap;
   });
   war.focusTown(selectedTown);

@@ -231,9 +231,9 @@ test("観察モード：視点の国も AI が動かし、人の命令は通ら�
     };
     const a = run(), b = run();
     assert.equal(a.towns, b.towns, `${id}: 同じ手順なら同じ歴史`);
-    if (id === "genpei") {
+    if (id === "genpei" || id === "sengoku") {
       call("boot", 3, 1, 1, 1);
-      assert.ok(call("state").treaty.some((t) => t !== 0), "源平は史実の同盟で始まる");
+      assert.ok(call("state").treaty.some((t) => t !== 0), `${id}は史実の同盟で始まる`);
       const blank = call("cmd", 98, 1, 1, 0);
       assert.ok(blank.treaty.every((t) => t === 0) && blank.rel.every((r) => r > -30), "観察の白紙：同盟も因縁も消える");
     }
