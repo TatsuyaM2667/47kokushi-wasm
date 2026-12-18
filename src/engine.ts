@@ -14,6 +14,9 @@ interface WasmExports extends WebAssembly.Exports {
 }
 
 const SAVE_KEY = "47kokushi-wasm-save-v1";
+/** シナリオのデータの版。勢力の並びを変えたら上げる（genpei 2：和田を三浦党へ） */
+export const DATA_REV: Record<string, number> = { genpei: 2 };
+export const saveRevOk = (data: { rev?: number; scenario?: string }): boolean => (data.rev ?? 1) === (DATA_REV[data.scenario ?? "japan"] ?? 1);
 const decoder = new TextDecoder("utf-16le");
 
 export class GameEngine {
@@ -122,6 +125,7 @@ export class GameEngine {
       version: 1,
       ...(this.scenario === "japan" ? {} : { scenario: this.scenario }),
       setup: this.setup,
+      ...(DATA_REV[this.scenario] ? { rev: DATA_REV[this.scenario] } : {}),
       calls: this.calls,
       savedAt: new Date().toISOString(),
     };

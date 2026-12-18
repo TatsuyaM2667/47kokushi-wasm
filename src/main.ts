@@ -1,5 +1,7 @@
 import "./ui.css";
-import { GameEngine } from "./engine";
+import { GameEngine, saveRevOk } from "./engine";
+
+const OLD_SAVE = "このセーブは勢力を組み替える前のもの（源平は和田義盛を三浦党にまとめた）なので、続きから遊べない。新しく始めてほしい。";
 import { cloudCode, cloudEnabled, conflicts, keepLocal, pullSave, pushSave, syncSaves, useCloudCode } from "./cloud";
 import { colorOf } from "./map";
 import type { TileMode } from "./map";
@@ -170,7 +172,7 @@ const SCENARIOS: { id: Scenario; title: string; date: string; lead: string }[] =
   { id: "worldmodern", title: "現代世界", date: "現在", lead: "今日の全世界の国と州。" },
   // 中世・近世ヨーロッパ（題と説明は scripts/build-medieval.mjs の STAGES と同じ）
   // 日本の歴史（題と説明は scripts/build-japan-history.mjs の STAGES と同じ）
-  { id: "genpei", title: "源平合戦と鎌倉殿", date: "1180年（治承4年）8月", lead: "頼朝の挙兵から承久の乱まで。北条・三浦・和田・畠山・梶原・比企…坂東の御家人ひとりひとりが一つの家。寝返りと粛清の時代。" },
+  { id: "genpei", title: "源平合戦と鎌倉殿", date: "1180年（治承4年）8月", lead: "頼朝の挙兵から承久の乱まで。北条・三浦党（三浦・和田）・畠山・梶原・比企…坂東の御家人ひとりひとりが一つの家。寝返りと粛清の時代。" },
   { id: "sengoku", title: "戦国時代", date: "1560年（永禄3年）5月", lead: "桶狭間から関ヶ原まで。柴田・丹羽・真田・穴山・松永・荒木・宇喜多…武将ひとりひとりが一つの家。下剋上と寝返りの百年。" },
   { id: "m1000", title: "ビザンツ帝国の最盛期", date: "1000年", lead: "バシレイオス2世のビザンツ帝国とオットー3世の神聖ローマ帝国。キエフ・ルーシ、後ウマイヤ朝、第一次ブルガリア帝国。" },
   { id: "m1200", title: "十字軍の時代", date: "1200年", lead: "第4回十字軍の前夜。シュタウフェン朝とヴェルフ家が争う帝国、アンジュー帝国、ルーシ諸公国、シチリア王国。" },
@@ -1343,6 +1345,7 @@ async function continueGame(target: Scenario): Promise<void> {
   engine = await engineFor(target);
   const saved = engine.hasSave();
   if (!saved) return;
+  if (!saveRevOk(saved)) return showModal("つづきから", `<p>${OLD_SAVE}</p>`);
   await enterGame(target, () => {
     snap = engine.replay(saved);
     selectedPref = snap.player;
@@ -1657,7 +1660,8 @@ async function handleAction(action: string, el: Element): Promise<void> {
     }
     case "loadLocal": {
       const saved = engine.hasSave();
-      if (saved) {
+      if (saved && !saveRevOk(saved)) showModal("セーブ", `<p>${OLD_SAVE}</p>`);
+      else if (saved) {
         lastResult = 0;
         apply(engine.replay(saved));
       } else showModal("セーブ", "<p>セーブが見つからない。</p>");
@@ -1846,6 +1850,7 @@ $("#fileInput").addEventListener("change", async (event) => {
   try {
     const data = JSON.parse(await file.text()) as SaveData;
     if (!Array.isArray(data.calls) || data.version !== 1) throw new Error("形式が違う（旧版の欧州セーブは読み込めない）");
+    if (!saveRevOk(data)) throw new Error(OLD_SAVE);
     const target = (data.scenario ?? "japan") as Scenario;
     setRealm(await loadRealm(target));
     engine = await engineFor(target);

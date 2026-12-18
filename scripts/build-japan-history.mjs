@@ -27,8 +27,8 @@ const STAGES = {
       { id: "yoritomo", ja: "源頼朝（鎌倉殿）", mon: ["Sasa_Rindo.svg"], capital: "22:三島市", ideology: 1, share: ["伊豆"], seeds: ["22:熱海市", "22:長泉町"] },
       { id: "hojo", ja: "北条時政・義時", mon: ["Japanese_Crest_Houjou_Uroko.svg"], capital: "22:伊豆の国市", ideology: 1, share: ["伊豆"], seeds: ["22:伊豆市", "22:函南町", "22:西伊豆町"] },
       { id: "ito", ja: "伊東祐親", mon: ["Japanese_Crest_Iori_ni_Mokkou.svg"], capital: "22:伊東市", ideology: 1, share: ["伊豆"], seeds: ["22:下田市", "22:河津町", "22:東伊豆町"] },
-      { id: "miura", ja: "三浦義明・義澄・義村", mon: ["Japanese_Crest_Miura_mitu_Hiki.svg"], capital: "14:横須賀市", ideology: 1, share: ["相模"], seeds: ["14:逗子市", "14:葉山町", "14:平塚市"] },
-      { id: "wada", ja: "和田義盛", mon: ["Japanese_Crest_Maru_ni_mitu_Hiki.svg"], capital: "14:三浦市", ideology: 1, share: ["相模"] },
+      { id: "miura", ja: "三浦党（三浦義明・義澄・義村、和田義盛）", mon: ["Japanese_Crest_Miura_mitu_Hiki.svg"], capital: "14:横須賀市", ideology: 1, share: ["相模"], seeds: ["14:三浦市", "14:逗子市", "14:葉山町", "14:平塚市"] },
+      // 和田義盛は三浦一族なので三浦党に含める（和田合戦は党の内紛として src/history-genpei.ts で起きる）
       { id: "doi", ja: "土肥実平（中村党）", mon: [], capital: "14:湯河原町", ideology: 1, share: ["相模"], seeds: ["14:小田原市", "14:真鶴町", "14:二宮町", "14:南足柄市"] },
       { id: "oba", ja: "大庭景親（鎌倉党）", mon: [], capital: "14:藤沢市", ideology: 1, share: ["相模"], seeds: ["14:鎌倉市", "14:茅ヶ崎市", "14:海老名市"] },
       { id: "kajiwara", ja: "梶原景時", mon: [], capital: "14:寒川町", ideology: 1, share: ["相模"] },

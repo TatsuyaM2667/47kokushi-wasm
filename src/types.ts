@@ -140,4 +140,6 @@ export interface SaveData {
   /** 欧州・世界シナリオのセーブ（無ければ日本） */
   scenario?: string;
   savedAt: string;
+  /** 勢力の組み替えなど、シナリオのデータの版（無ければ 1）。版が違うセーブは再生できない */
+  rev?: number;
 }

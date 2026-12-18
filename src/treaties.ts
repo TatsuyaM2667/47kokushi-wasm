@@ -40,7 +40,7 @@ const SCENARIO_TREATIES: Record<string, ScenarioTreaties> = {
   // 源氏方・平家方は御家人どうしの同盟（連合）として表す。寝返りは src/history-genpei.ts の出来事で起きる
   genpei: {
     frames: [
-      { name: "源氏方（以仁王の令旨・伊豆と相模の挙兵）", members: ["yoritomo", "hojo", "miura", "wada", "doi"], months: 600 },
+      { name: "源氏方（以仁王の令旨・伊豆と相模の挙兵）", members: ["yoritomo", "hojo", "miura", "doi"], months: 600 },
       {
         name: "平家方（平家一門と家人・目代）",
         members: ["taira", "ike", "ise-heishi", "oba", "ito", "hatano", "shibuya", "kajiwara", "kumagai", "hatakeyama", "kawagoe", "edo", "inage",
